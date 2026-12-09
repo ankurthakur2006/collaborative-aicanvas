@@ -9,7 +9,10 @@
 * 🟢 You can import this file directly.
 */
 
+export const WorkspaceRole = {
+  owner: 'owner',
+  editor: 'editor',
+  viewer: 'viewer'
+} as const
 
-
-// This file is empty because there are no enums in the schema.
-export {}
+export type WorkspaceRole = (typeof WorkspaceRole)[keyof typeof WorkspaceRole]

@@ -49,3 +49,23 @@ export type User = Prisma.UserModel
  * 
  */
 export type Board = Prisma.BoardModel
+/**
+ * Model Workspace
+ * 
+ */
+export type Workspace = Prisma.WorkspaceModel
+/**
+ * Model WorkspaceMember
+ * 
+ */
+export type WorkspaceMember = Prisma.WorkspaceMemberModel
+/**
+ * Model Canvas
+ * 
+ */
+export type Canvas = Prisma.CanvasModel
+/**
+ * Model CanvasObject
+ * 
+ */
+export type CanvasObject = Prisma.CanvasObjectModel

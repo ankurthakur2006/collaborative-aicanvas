@@ -8,6 +8,12 @@ datasource db {
   provider = "postgresql"
 }
 
+enum WorkspaceRole {
+  owner
+  editor
+  viewer
+}
+
 model User {
   id        String   @id @default(cuid())
   name      String
@@ -17,7 +23,10 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  boards    Board[]
+  boards              Board[]
+  ownedWorkspaces     Workspace[]       @relation("WorkspaceOwner")
+  workspaceMemberships WorkspaceMember[]
+  createdObjects      CanvasObject[]    @relation("CanvasObjectCreator")
 }
 
 model Board {
@@ -28,4 +37,69 @@ model Board {
   updatedAt DateTime @updatedAt
 
   owner     User     @relation(fields: [ownerId], references: [id])
+}
+
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  color       String   @default("#6366f1")
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner       User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members     WorkspaceMember[]
+  canvases    Canvas[]
+
+  @@index([ownerId])
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(editor)
+  starred     Boolean       @default(false)
+  joinedAt    DateTime      @default(now())
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Canvas {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String   @default("Untitled Canvas")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  objects     CanvasObject[]
+
+  @@index([workspaceId])
+}
+
+model CanvasObject {
+  id        String   @id @default(cuid())
+  canvasId  String
+  type      String
+  data      Json
+  parentId  String?
+  locked    Boolean  @default(false)
+  version   Int      @default(1)
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  canvas    Canvas        @relation(fields: [canvasId], references: [id], onDelete: Cascade)
+  creator   User          @relation("CanvasObjectCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  parent    CanvasObject? @relation("ObjectHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  CanvasObject[] @relation("ObjectHierarchy")
+
+  @@index([canvasId])
+  @@index([parentId])
 }
