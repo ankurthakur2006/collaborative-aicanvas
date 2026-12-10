@@ -362,3 +362,149 @@ Suggested HTTP status codes:
 ---
 
 **Document status:** Initial shared contract draft. Both developers should review and agree on this contract before implementation.
+
+## 10. Authentication and Security
+
+### 10.1 Authentication Strategy
+
+AICanvas uses JWT-based authentication with short-lived access tokens and
+cryptographically secure opaque refresh tokens.
+
+| Component | Specification |
+|---|---|
+| Access token | JWT |
+| Access token expiry | 15 minutes |
+| Refresh token | Cryptographically secure opaque token |
+| Refresh token expiry | 7 days |
+| Password hashing | Argon2id |
+| Access token transport | Authorization: Bearer <token> |
+| Refresh token transport | Secure, HttpOnly cookie |
+
+Refresh tokens must be stored as hashes in the database, rotated on every
+successful refresh, and revocable on logout.
+
+Refresh-token reuse detection must invalidate the affected token family.
+
+### 10.2 User Model Changes
+
+The User model must use:
+
+| Field | Type | Description |
+|---|---|---|
+| passwordHash | String | Argon2id password hash |
+
+The password field must not be exposed through API responses.
+
+### 10.3 RefreshToken Model
+
+| Field | Type | Description |
+|---|---|---|
+| id | String | Primary key |
+| userId | String | Associated user |
+| tokenHash | String | Hashed refresh token |
+| tokenFamilyId | String | Token rotation family |
+| expiresAt | DateTime | Expiration time |
+| revokedAt | DateTime? | Revocation time |
+| createdAt | DateTime | Creation time |
+
+Refresh tokens must be rotated on use. Previous tokens must not be reusable.
+
+### 10.4 Authentication Endpoints
+
+Base URL: /api/auth
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | /register | Register a new user |
+| POST | /login | Authenticate user |
+| POST | /refresh | Rotate refresh token |
+| POST | /logout | Revoke refresh token |
+| GET | /me | Get authenticated user |
+
+Registration and login accept email and password.
+Registration also accepts the user's name.
+
+Successful login returns an access token and sets the refresh token
+in a Secure, HttpOnly cookie.
+
+The refresh endpoint reads the refresh token from that cookie,
+validates it, rotates it and issues a new access token.
+
+Logout revokes the active refresh token and clears its cookie.
+
+The refresh cookie must use appropriate SameSite and Path settings.
+Cross-origin deployments must use credentialed CORS and appropriate
+CSRF protections.
+
+### 10.5 REST API Authentication
+
+All protected REST endpoints must use JWT verification middleware.
+
+The access token is sent through:
+
+Authorization: Bearer <access-token>
+
+The backend must validate:
+- Token signature
+- Expiration
+- Issuer and audience, where configured
+- Required user identity
+
+Invalid or expired access tokens return HTTP 401.
+
+### 10.6 Socket.IO Authentication
+
+The frontend sends the access token during the Socket.IO handshake:
+
+{
+  auth: {
+    token: accessToken
+  }
+}
+
+The backend verifies the token before accepting the connection.
+
+Unauthenticated connections must be rejected.
+
+The server must also verify workspace membership and role permissions
+before allowing canvas room access or collaboration events.
+
+### 10.7 Workspace Authorization
+
+The backend must enforce the workspace roles defined in Section 6.
+
+Authentication identifies the user. Workspace membership determines
+which resources and operations that user may access.
+
+Frontend permission checks are for user experience only;
+backend authorization is mandatory.
+
+### 10.8 Security Rules
+
+1. Never store plaintext passwords or refresh tokens.
+2. Never return password hashes or refresh-token hashes in API responses.
+3. Use HTTPS in production.
+4. Keep access tokens short-lived.
+5. Rotate refresh tokens on every successful refresh.
+6. Revoke refresh tokens on logout.
+7. Validate authorization for every protected REST and Socket.IO operation.
+8. Never commit secrets or signing keys to Git.
+9. Use environment variables for authentication secrets.
+10. Apply rate limiting to registration, login and refresh endpoints.
+
+### 10.9 Authentication Error Codes
+
+| Code | Meaning |
+|---|---|
+| INVALID_CREDENTIALS | Email or password is incorrect |
+| TOKEN_EXPIRED | Access token has expired |
+| TOKEN_INVALID | Access token is invalid |
+| REFRESH_TOKEN_INVALID | Refresh token is invalid or revoked |
+| REFRESH_TOKEN_REUSED | Previously rotated token was reused |
+| UNAUTHORIZED | Authentication is required |
+
+---
+
+**Authentication decision:** JWT access tokens with opaque rotating refresh
+tokens, Argon2id password hashing, REST JWT middleware and Socket.IO
+handshake authentication.
