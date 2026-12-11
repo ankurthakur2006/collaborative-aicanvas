@@ -1,4 +1,3 @@
-
 export type Workspace = {
   id: string
   name: string
@@ -18,29 +17,29 @@ export type WorkspaceInput = {
 
 export const WORKSPACE_COLORS = [
   {
+    label: 'Teal',
+    value: 'bg-teal-100 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300',
+    preview: 'bg-[#0DAB9B]',
+  },
+  {
     label: 'Purple',
-    value: 'bg-violet-100 text-violet-600',
-    preview: 'bg-violet-400',
+    value: 'bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300',
+    preview: 'bg-violet-500',
   },
   {
     label: 'Blue',
-    value: 'bg-blue-100 text-blue-600',
-    preview: 'bg-blue-400',
+    value: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300',
+    preview: 'bg-sky-500',
   },
   {
-    label: 'Orange',
-    value: 'bg-orange-100 text-orange-600',
-    preview: 'bg-orange-400',
+    label: 'Emerald',
+    value: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
+    preview: 'bg-emerald-500',
   },
   {
-    label: 'Green',
-    value: 'bg-emerald-100 text-emerald-600',
-    preview: 'bg-emerald-400',
-  },
-  {
-    label: 'Pink',
-    value: 'bg-pink-100 text-pink-600',
-    preview: 'bg-pink-400',
+    label: 'Rose',
+    value: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300',
+    preview: 'bg-rose-500',
   },
 ]
 

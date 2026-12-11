@@ -1,54 +1,23 @@
-
 import { useEffect, useState } from 'react'
+import type { Workspace, WorkspaceInput } from '../types/workspace'
 import {
-  INITIAL_WORKSPACES,
-  type Workspace,
-  type WorkspaceInput,
-} from '../types/workspace'
-
-const STORAGE_KEY = 'aicanvas-workspaces'
-
-function loadWorkspaces(): Workspace[] {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-
-    if (stored) {
-      const parsed: unknown = JSON.parse(stored)
-
-      if (Array.isArray(parsed)) {
-        return parsed as Workspace[]
-      }
-    }
-  } catch (error) {
-    console.error('Could not load workspaces:', error)
-  }
-
-  return INITIAL_WORKSPACES
-}
+  createLocalWorkspace,
+  localWorkspaceRepository,
+} from '../services/workspaceService'
+import { localCanvasRepository } from '../services/canvasService'
 
 export function useWorkspaces() {
-  const [workspaces, setWorkspaces] = useState<Workspace[]>(loadWorkspaces)
+  const [workspaces, setWorkspaces] = useState<Workspace[]>(() =>
+    localWorkspaceRepository.loadAll(),
+  )
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(workspaces))
-    } catch (error) {
-      console.error('Could not save workspaces:', error)
-    }
+    localWorkspaceRepository.saveAll(workspaces)
   }, [workspaces])
 
   const createWorkspace = (input: WorkspaceInput) => {
-    const workspace: Workspace = {
-      ...input,
-      id: crypto.randomUUID(),
-      updated: 'Just now',
-      members: 1,
-      starred: false,
-      createdAt: new Date().toISOString(),
-    }
-
+    const workspace = createLocalWorkspace(input)
     setWorkspaces((current) => [workspace, ...current])
-
     return workspace
   }
 
@@ -63,6 +32,7 @@ export function useWorkspaces() {
   }
 
   const deleteWorkspace = (id: string) => {
+    localCanvasRepository.deleteWorkspaceCanvases(id)
     setWorkspaces((current) =>
       current.filter((workspace) => workspace.id !== id),
     )
