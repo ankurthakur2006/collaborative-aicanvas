@@ -24,7 +24,7 @@ export default function DeleteWorkspaceModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -34,7 +34,7 @@ export default function DeleteWorkspaceModal({
         aria-modal="true"
         aria-labelledby="delete-workspace-title"
         aria-describedby="delete-workspace-description"
-        className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--shadow-lg)]"
+        className="glass-panel-strong animate-modal-in w-full max-w-md rounded-2xl p-6"
       >
         <div className="mb-4 flex items-center justify-between">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--danger-soft)] text-[var(--danger)]">

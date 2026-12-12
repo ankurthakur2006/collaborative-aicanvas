@@ -63,7 +63,7 @@ export default function WorkspaceMenu({
         <div
           role="menu"
           aria-label={`${workspaceName} actions`}
-          className="absolute right-0 top-full z-30 mt-1.5 w-44 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-[var(--shadow-lg)]"
+          className="glass-panel-strong absolute right-0 top-full z-30 mt-1.5 w-44 overflow-hidden rounded-xl p-1"
         >
           <button
             type="button"

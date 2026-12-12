@@ -61,7 +61,7 @@ export default function WorkspaceFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -70,7 +70,7 @@ export default function WorkspaceFormModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="workspace-modal-title"
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--shadow-lg)] sm:p-7"
+        className="glass-panel-strong animate-modal-in max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl p-6 sm:p-7"
       >
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>

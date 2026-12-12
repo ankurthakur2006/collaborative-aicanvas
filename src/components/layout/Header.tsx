@@ -1,33 +1,46 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Bell,
-  ChevronDown,
+  Home,
+  LogIn,
   Menu,
   Moon,
+  Plus,
   Search,
   Sun,
+  UserPlus,
   X,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { Theme } from '../../hooks/useTheme'
 
 type HeaderProps = {
   title: string
-  subtitle?: string
+  workspaceCount: number
   search: string
   onSearchChange: (value: string) => void
   theme: Theme
   toggleTheme: () => void
   onOpenMobileMenu: () => void
+  onCreateWorkspace: () => void
+}
+
+function getGreeting(): string {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
 }
 
 function Header({
   title,
-  subtitle = 'Your creative workspace',
+  workspaceCount,
   search,
   onSearchChange,
   theme,
   toggleTheme,
   onOpenMobileMenu,
+  onCreateWorkspace,
 }: HeaderProps) {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -78,36 +91,42 @@ function Header({
   }, [])
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/92 px-4 backdrop-blur-md transition-colors duration-200 sm:h-18 sm:px-6 lg:px-10">
-      {/* Left: Mobile menu + Page title */}
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--glass-bg-strong)] px-4 backdrop-blur-xl transition-colors duration-200 sm:px-6 lg:px-8">
+      {/* Left: Mobile menu + Greeting */}
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] md:hidden"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] md:hidden"
         >
-          <Menu size={19} />
+          <Menu size={18} />
         </button>
 
-        <div className="min-w-28">
-          <h1 className="truncate text-sm font-semibold text-[var(--text-primary)] sm:text-base">
-            {title}
-          </h1>
-          <p className="hidden truncate text-xs text-[var(--text-secondary)] lg:block">
-            {subtitle}
-          </p>
+        <div className="min-w-0">
+          {title === 'Dashboard' || title === 'My Workspaces' ? (
+            <p className="truncate text-sm text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text-primary)]">
+                {getGreeting()}, Ayush
+              </span>{' '}
+              <span className="hidden sm:inline">
+                — {workspaceCount} workspace{workspaceCount === 1 ? '' : 's'}{' '}
+                saved locally
+              </span>
+            </p>
+          ) : (
+            <h1 className="truncate text-sm font-semibold text-[var(--text-primary)]">
+              {title}
+            </h1>
+          )}
         </div>
       </div>
 
-      {/* Right: Search, Theme, Notifications, Profile */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      {/* Right: Search, Theme, Notifications, Profile, New Workspace */}
+      <div className="flex items-center gap-2 sm:gap-2.5">
         {/* Search */}
-        <div className="hidden items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-2 transition focus-within:border-[var(--brand)] focus-within:bg-[var(--surface)] md:flex">
-          <Search
-            size={15}
-            className="shrink-0 text-[var(--text-muted)]"
-          />
+        <div className="hidden items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-1.5 transition focus-within:border-[var(--brand)] lg:flex">
+          <Search size={14} className="shrink-0 text-[var(--text-muted)]" />
 
           <input
             ref={searchInputRef}
@@ -116,7 +135,7 @@ function Header({
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search workspaces..."
             aria-label="Search workspaces"
-            className="w-32 bg-transparent text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] lg:w-48 xl:w-56"
+            className="w-44 bg-transparent text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] xl:w-56"
           />
 
           {search ? (
@@ -141,9 +160,9 @@ function Header({
           onClick={toggleTheme}
           aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
           title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
         >
-          {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+          {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
         </button>
 
         {/* Notifications */}
@@ -156,12 +175,12 @@ function Header({
             }}
             aria-label="Notifications"
             aria-expanded={notificationsOpen}
-            className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >
-            <Bell size={18} />
+            <Bell size={16} />
             <span
               aria-hidden="true"
-              className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[var(--brand)] ring-2 ring-[var(--surface)]"
+              className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--brand)]"
             />
           </button>
 
@@ -169,7 +188,7 @@ function Header({
             <div
               role="region"
               aria-label="Notifications"
-              className="absolute right-0 top-full z-30 mt-2 w-72 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-lg)]"
+              className="glass-panel-strong animate-modal-in fixed left-3 right-3 top-16 z-30 rounded-2xl p-4 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72"
             >
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-xs font-semibold text-[var(--text-primary)]">
@@ -187,7 +206,7 @@ function Header({
           )}
         </div>
 
-        {/* User profile */}
+        {/* Profile */}
         <div ref={profileRef} className="relative">
           <button
             type="button"
@@ -197,48 +216,65 @@ function Header({
             }}
             aria-label="User profile menu"
             aria-expanded={profileOpen}
-            className="flex items-center gap-2 rounded-xl border border-transparent p-1 pr-2 transition hover:border-[var(--border)] hover:bg-[var(--surface-hover)]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--brand-soft)] text-xs font-bold text-[var(--brand)] transition hover:border-[var(--brand)]"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--brand-soft)] text-xs font-bold text-[var(--brand)]">
-              A
-            </div>
-
-            <span className="hidden text-sm font-medium text-[var(--text-primary)] sm:block">
-              Ayush
-            </span>
-
-            <ChevronDown
-              size={14}
-              className="hidden text-[var(--text-muted)] sm:block"
-            />
+            A
           </button>
 
           {profileOpen && (
             <div
               role="region"
               aria-label="Account summary"
-              className="absolute right-0 top-full z-30 mt-2 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-lg)]"
+              className="glass-panel-strong animate-modal-in absolute right-0 top-full z-30 mt-2 w-60 rounded-2xl p-4"
             >
-              <div className="flex items-center gap-3 border-b border-[var(--border)] pb-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-sm font-bold text-[var(--brand)]">
-                  A
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                    Ayush
-                  </p>
-                  <p className="truncate text-xs text-[var(--text-secondary)]">
-                    Local Workspace
-                  </p>
-                </div>
+              <div className="border-b border-[var(--border)] pb-3">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  Ayush
+                </p>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Local Studio Mode
+                </p>
               </div>
-              <p className="mt-3 text-xs leading-5 text-[var(--text-secondary)]">
-                Workspaces are currently saved locally in your browser. Account
-                sync will be enabled with backend auth.
-              </p>
+              <div className="mt-2.5 space-y-1">
+                <Link
+                  to="/"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                >
+                  <Home size={13} className="text-[var(--brand)]" />
+                  <span>Public Homepage</span>
+                </Link>
+                <Link
+                  to="/login"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                >
+                  <LogIn size={13} className="text-[var(--brand)]" />
+                  <span>Sign in</span>
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                >
+                  <UserPlus size={13} className="text-[var(--brand)]" />
+                  <span>Create account</span>
+                </Link>
+              </div>
             </div>
           )}
         </div>
+
+        {/* Primary CTA */}
+        <button
+          type="button"
+          aria-label="New workspace"
+          onClick={onCreateWorkspace}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--brand)] px-3.5 text-xs font-semibold text-[var(--brand-contrast)] shadow-xs transition hover:bg-[var(--brand-hover)] active:scale-95"
+        >
+          <Plus size={15} />
+          <span className="hidden sm:inline">New workspace</span>
+        </button>
       </div>
     </header>
   )

@@ -176,6 +176,82 @@ export function pointNearSegment(
   return Math.hypot(point.x - projX, point.y - projY) <= threshold
 }
 
+export type SnapGuide = {
+  orientation: 'vertical' | 'horizontal'
+  position: number
+}
+
+export function computeSnapAndGuides(
+  movingBox: Bounds,
+  otherObjects: CanvasObject[],
+  threshold = 6,
+): { dx: number; dy: number; guides: SnapGuide[] } {
+  let bestDx = 0
+  let bestDistX = threshold + 1
+  let snapXPos: number | null = null
+
+  let bestDy = 0
+  let bestDistY = threshold + 1
+  let snapYPos: number | null = null
+
+  const mLeft = movingBox.x
+  const mCenterX = movingBox.x + movingBox.width / 2
+  const mRight = movingBox.x + movingBox.width
+
+  const mTop = movingBox.y
+  const mCenterY = movingBox.y + movingBox.height / 2
+  const mBottom = movingBox.y + movingBox.height
+
+  for (const other of otherObjects) {
+    if (other.type === 'connector') continue
+
+    const oXs = [other.x, other.x + other.width / 2, other.x + other.width]
+    const mXs = [mLeft, mCenterX, mRight]
+
+    for (const mx of mXs) {
+      for (const ox of oXs) {
+        const diff = ox - mx
+        const dist = Math.abs(diff)
+        if (dist < bestDistX) {
+          bestDistX = dist
+          bestDx = diff
+          snapXPos = ox
+        }
+      }
+    }
+
+    const oYs = [other.y, other.y + other.height / 2, other.y + other.height]
+    const mYs = [mTop, mCenterY, mBottom]
+
+    for (const my of mYs) {
+      for (const oy of oYs) {
+        const diff = oy - my
+        const dist = Math.abs(diff)
+        if (dist < bestDistY) {
+          bestDistY = dist
+          bestDy = diff
+          snapYPos = oy
+        }
+      }
+    }
+  }
+
+  const guides: SnapGuide[] = []
+  if (snapXPos !== null && bestDistX <= threshold) {
+    guides.push({ orientation: 'vertical', position: snapXPos })
+  } else {
+    bestDx = 0
+  }
+
+  if (snapYPos !== null && bestDistY <= threshold) {
+    guides.push({ orientation: 'horizontal', position: snapYPos })
+  } else {
+    bestDy = 0
+  }
+
+  return { dx: bestDx, dy: bestDy, guides }
+}
+
 export function createDefaultObject(
   type: Exclude<CanvasObjectType, 'connector'>,
   worldPoint: Point,

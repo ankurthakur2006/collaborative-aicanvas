@@ -75,7 +75,7 @@ export default function PlaceholderPage({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 md:py-16">
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--shadow-sm)] sm:p-9">
+      <div className="glass-panel rounded-2xl p-6 sm:p-9">
         <div className="mb-5 flex items-center justify-between gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
             <Icon size={22} />

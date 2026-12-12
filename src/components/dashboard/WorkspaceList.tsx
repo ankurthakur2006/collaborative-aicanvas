@@ -23,7 +23,7 @@ export default function WorkspaceList({
 }: Props) {
   if (workspaces.length === 0) {
     return (
-      <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface)] px-6 py-12 text-center">
+      <div className="glass-panel flex min-h-64 flex-col items-center justify-center rounded-2xl border-dashed px-6 py-12 text-center">
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--surface-secondary)] text-[var(--text-muted)]">
           <FolderOpen size={22} />
         </div>
@@ -63,11 +63,12 @@ export default function WorkspaceList({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-      {workspaces.map((workspace) => (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {workspaces.map((workspace, index) => (
         <WorkspaceCard
           key={workspace.id}
           workspace={workspace}
+          index={index}
           onToggleFavorite={onToggleFavorite}
           onEdit={onEdit}
           onDelete={onDelete}

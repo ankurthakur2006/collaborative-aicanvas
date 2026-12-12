@@ -37,7 +37,7 @@ export default function CanvasNameModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -46,7 +46,7 @@ export default function CanvasNameModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="canvas-modal-title"
-        className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--shadow-lg)]"
+        className="glass-panel-strong animate-modal-in w-full max-w-md rounded-2xl p-6"
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>

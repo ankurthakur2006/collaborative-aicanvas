@@ -8,6 +8,7 @@ export type Canvas = {
 
 export type CanvasTool =
   | 'select'
+  | 'hand'
   | 'sticky'
   | 'text'
   | 'rectangle'
@@ -37,6 +38,7 @@ export type CanvasObjectBase = {
   width: number
   height: number
   zIndex: number
+  locked?: boolean
   style: CanvasObjectStyle
   createdAt: string
   updatedAt: string

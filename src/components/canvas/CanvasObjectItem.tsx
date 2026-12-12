@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Lock } from 'lucide-react'
 import type { CanvasObject } from '../../types/canvas'
 
 export type ResizeHandle =
@@ -81,6 +82,7 @@ type Props = {
   object: Exclude<CanvasObject, { type: 'connector' }>
   isSelected: boolean
   showResizeHandles: boolean
+  showConnectionPorts: boolean
   isEditing: boolean
   onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void
   onDoubleClick: () => void
@@ -96,6 +98,7 @@ export default function CanvasObjectItem({
   object,
   isSelected,
   showResizeHandles,
+  showConnectionPorts,
   isEditing,
   onPointerDown,
   onDoubleClick,
@@ -106,6 +109,7 @@ export default function CanvasObjectItem({
   const isEllipse = object.type === 'ellipse'
   const isSticky = object.type === 'sticky'
   const isText = object.type === 'text'
+  const isLocked = Boolean(object.locked)
 
   return (
     <div
@@ -113,7 +117,9 @@ export default function CanvasObjectItem({
       onPointerDown={onPointerDown}
       onDoubleClick={(event) => {
         event.stopPropagation()
-        onDoubleClick()
+        if (!isLocked) {
+          onDoubleClick()
+        }
       }}
       style={{
         left: object.x,
@@ -122,8 +128,10 @@ export default function CanvasObjectItem({
         height: object.height,
         zIndex: object.zIndex,
       }}
-      className={`group absolute select-none ${
-        isSelected ? 'ring-2 ring-[var(--brand)] ring-offset-1 ring-offset-transparent' : ''
+      className={`group absolute select-none transition-shadow ${
+        isSelected
+          ? 'ring-2 ring-[var(--brand)] ring-offset-1 ring-offset-transparent'
+          : 'hover:ring-1 hover:ring-[var(--brand)]/45'
       } ${isEllipse ? 'rounded-full' : isSticky ? 'rounded-xl' : isText ? 'rounded-lg' : 'rounded-xl'}`}
     >
       {/* Visual Surface */}
@@ -137,11 +145,39 @@ export default function CanvasObjectItem({
           borderStyle: isText ? 'none' : 'solid',
           color: object.style.textColor,
           fontSize: object.style.fontSize ?? 14,
+          boxShadow: isSticky
+            ? '0 10px 24px rgba(16,22,25,0.14), inset 0 1px 0 rgba(255,255,255,0.65)'
+            : undefined,
         }}
-        className={`flex h-full w-full items-center justify-center overflow-hidden p-3 transition-shadow ${
-          isEllipse ? 'rounded-full' : isSticky ? 'rounded-xl shadow-md' : isText ? 'rounded-lg' : 'rounded-xl'
+        className={`relative flex h-full w-full items-center justify-center overflow-hidden p-3.5 ${
+          isEllipse
+            ? 'rounded-full'
+            : isSticky
+              ? 'rounded-xl'
+              : isText
+                ? 'rounded-lg'
+                : 'rounded-xl'
         }`}
       >
+        {/* Subtle Sticky Note Top Material Highlight */}
+        {isSticky && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-white/35"
+          />
+        )}
+
+        {/* Lock Indicator */}
+        {isLocked && (
+          <span
+            title="Locked"
+            aria-label="Locked object"
+            className="pointer-events-none absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-md bg-black/10 text-current opacity-75"
+          >
+            <Lock size={11} />
+          </span>
+        )}
+
         {isEditing ? (
           <InlineEditor
             key={object.id}
@@ -156,7 +192,11 @@ export default function CanvasObjectItem({
         ) : (
           <div
             className={`max-h-full w-full overflow-hidden whitespace-pre-wrap break-words leading-snug ${
-              isSticky ? 'self-start text-left font-medium' : isText ? 'self-start text-left font-semibold' : 'text-center font-medium'
+              isSticky
+                ? 'self-start pt-0.5 text-left font-medium'
+                : isText
+                  ? 'self-start text-left font-semibold'
+                  : 'text-center font-medium'
             }`}
           >
             {object.content || (isText ? 'Text' : '')}
@@ -164,9 +204,20 @@ export default function CanvasObjectItem({
         )}
       </div>
 
+      {/* Connection Ports in Connector Mode */}
+      {showConnectionPorts && (
+        <>
+          <span className="pointer-events-none absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-[var(--brand)] bg-white shadow-xs" />
+          <span className="pointer-events-none absolute -bottom-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-[var(--brand)] bg-white shadow-xs" />
+          <span className="pointer-events-none absolute -left-1 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-[var(--brand)] bg-white shadow-xs" />
+          <span className="pointer-events-none absolute -right-1 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border border-[var(--brand)] bg-white shadow-xs" />
+        </>
+      )}
+
       {/* Resize Handles */}
       {showResizeHandles &&
         !isEditing &&
+        !isLocked &&
         HANDLE_CONFIG.map((handle) => (
           <button
             key={handle.id}
@@ -180,6 +231,16 @@ export default function CanvasObjectItem({
             className={`absolute h-3 w-3 rounded-xs border border-[var(--brand)] bg-white shadow-xs transition hover:scale-125 ${handle.className}`}
           />
         ))}
+
+      {/* Dimension Pill (Image 2 Reference) */}
+      {isSelected && showResizeHandles && !isEditing && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--brand)] px-2 py-0.5 text-[10px] font-bold tabular-nums text-[var(--brand-contrast)] shadow-xs"
+        >
+          {Math.round(object.width)} × {Math.round(object.height)}
+        </div>
+      )}
     </div>
   )
 }

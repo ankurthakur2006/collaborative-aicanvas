@@ -1,25 +1,20 @@
 import {
   ArrowUpRight,
   Circle,
+  Hand,
   MousePointer2,
-  Redo2,
   Square,
   StickyNote,
   Trash2,
   Type,
-  Undo2,
 } from 'lucide-react'
 import type { CanvasTool } from '../../types/canvas'
 
 type Props = {
   activeTool: CanvasTool
   selectedCount: number
-  canUndo: boolean
-  canRedo: boolean
   onSelectTool: (tool: CanvasTool) => void
   onDeleteSelected: () => void
-  onUndo: () => void
-  onRedo: () => void
 }
 
 const TOOLS: Array<{
@@ -29,6 +24,7 @@ const TOOLS: Array<{
   icon: typeof MousePointer2
 }> = [
   { id: 'select', label: 'Select', shortcut: 'V', icon: MousePointer2 },
+  { id: 'hand', label: 'Pan', shortcut: 'H', icon: Hand },
   { id: 'sticky', label: 'Sticky Note', shortcut: 'N', icon: StickyNote },
   { id: 'text', label: 'Text', shortcut: 'T', icon: Type },
   { id: 'rectangle', label: 'Rectangle', shortcut: 'R', icon: Square },
@@ -39,19 +35,16 @@ const TOOLS: Array<{
 export default function CanvasToolbar({
   activeTool,
   selectedCount,
-  canUndo,
-  canRedo,
   onSelectTool,
   onDeleteSelected,
-  onUndo,
-  onRedo,
 }: Props) {
   return (
     <div
       role="toolbar"
       aria-label="Canvas tools"
+      aria-orientation="vertical"
       onPointerDown={(event) => event.stopPropagation()}
-      className="flex flex-wrap items-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 p-1.5 shadow-[var(--shadow-md)] backdrop-blur-xs"
+      className="glass-panel-strong flex flex-col items-center gap-1 rounded-2xl p-1.5"
     >
       {TOOLS.map(({ id, label, shortcut, icon: Icon }) => {
         const isActive = activeTool === id
@@ -63,43 +56,18 @@ export default function CanvasToolbar({
             aria-pressed={isActive}
             aria-label={shortcut ? `${label} (${shortcut})` : label}
             title={shortcut ? `${label} (${shortcut})` : label}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition ${
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-xl transition active:scale-95 ${
               isActive
-                ? 'bg-[var(--brand)] text-white shadow-xs'
+                ? 'bg-[var(--brand)] text-[var(--brand-contrast)] shadow-sm'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Icon size={16} />
-            <span className="hidden lg:inline">{label}</span>
+            <Icon size={17} />
           </button>
         )
       })}
 
-      <div className="mx-1 h-5 w-px bg-[var(--border)]" />
-
-      <button
-        type="button"
-        onClick={onUndo}
-        disabled={!canUndo}
-        aria-label="Undo (Ctrl+Z)"
-        title="Undo (Ctrl+Z)"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-35 disabled:hover:bg-transparent"
-      >
-        <Undo2 size={16} />
-      </button>
-
-      <button
-        type="button"
-        onClick={onRedo}
-        disabled={!canRedo}
-        aria-label="Redo (Ctrl+Shift+Z)"
-        title="Redo (Ctrl+Shift+Z)"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-35 disabled:hover:bg-transparent"
-      >
-        <Redo2 size={16} />
-      </button>
-
-      <div className="mx-1 h-5 w-px bg-[var(--border)]" />
+      <div className="my-0.5 h-px w-5 bg-[var(--border)]" />
 
       <button
         type="button"
@@ -107,12 +75,9 @@ export default function CanvasToolbar({
         disabled={selectedCount === 0}
         aria-label="Delete selected (Delete)"
         title="Delete selected (Delete)"
-        className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-[var(--danger)] transition hover:bg-[var(--danger-soft)] disabled:opacity-35 disabled:hover:bg-transparent"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--danger)] transition hover:bg-[var(--danger-soft)] active:scale-95 disabled:opacity-30 disabled:hover:bg-transparent"
       >
         <Trash2 size={16} />
-        <span className="hidden sm:inline">
-          {selectedCount > 1 ? `Delete (${selectedCount})` : 'Delete'}
-        </span>
       </button>
     </div>
   )

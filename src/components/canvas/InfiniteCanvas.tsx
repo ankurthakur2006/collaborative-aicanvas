@@ -14,6 +14,7 @@ import type {
 } from '../../types/canvas'
 import {
   boundsIntersect,
+  computeSnapAndGuides,
   createConnectorObject,
   createDefaultObject,
   getObjectBounds,
@@ -21,8 +22,23 @@ import {
   pointNearSegment,
   resolveConnectorEndpoints,
   screenToWorld,
+  type SnapGuide,
 } from '../../utils/canvasGeometry'
 import CanvasObjectItem, { type ResizeHandle } from './CanvasObjectItem'
+import CanvasMinimap from './CanvasMinimap'
+
+function buildCurvedConnectorPath(start: Point, end: Point): string {
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const cx1 = start.x + dx * 0.5
+    const cx2 = end.x - dx * 0.5
+    return `M ${start.x} ${start.y} C ${cx1} ${start.y}, ${cx2} ${end.y}, ${end.x} ${end.y}`
+  }
+  const cy1 = start.y + dy * 0.5
+  const cy2 = end.y - dy * 0.5
+  return `M ${start.x} ${start.y} C ${start.x} ${cy1}, ${end.x} ${cy2}, ${end.x} ${end.y}`
+}
 
 type Props = {
   objects: CanvasObject[]
@@ -102,6 +118,7 @@ export default function InfiniteCanvas({
   const containerRef = useRef<HTMLDivElement>(null)
   const [spacePressed, setSpacePressed] = useState(false)
   const [dragState, setDragState] = useState<DragState | null>(null)
+  const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([])
 
   const objectsById = useMemo(
     () => new Map(objects.map((obj) => [obj.id, obj])),
@@ -217,8 +234,11 @@ export default function InfiniteCanvas({
       return
     }
 
-    // Pan with middle mouse button or Space + left click
-    if (event.button === 1 || (spacePressed && event.button === 0)) {
+    // Pan with middle mouse button, Hand tool, or Space + left click
+    if (
+      event.button === 1 ||
+      ((spacePressed || activeTool === 'hand') && event.button === 0)
+    ) {
       event.preventDefault()
       event.currentTarget.setPointerCapture(event.pointerId)
       setDragState({
@@ -294,7 +314,7 @@ export default function InfiniteCanvas({
     event: React.PointerEvent<HTMLDivElement>,
     obj: CanvasObject,
   ) => {
-    if (event.button === 1 || spacePressed) return
+    if (event.button === 1 || spacePressed || activeTool === 'hand') return
     if (editingId === obj.id) return
 
     event.stopPropagation()
@@ -328,12 +348,19 @@ export default function InfiniteCanvas({
       onSelectIds(nextSelection)
     }
 
+    const movableIds = nextSelection.filter((id) => {
+      const target = objectsById.get(id)
+      return target && !target.locked
+    })
+
+    if (movableIds.length === 0) return
+
     setDragState({
       kind: 'move',
       startWorld: worldPoint,
       snapshot: objects,
       moved: false,
-      ids: nextSelection,
+      ids: movableIds,
     })
   }
 
@@ -342,7 +369,9 @@ export default function InfiniteCanvas({
     obj: Exclude<CanvasObject, { type: 'connector' }>,
     handle: ResizeHandle,
   ) => {
-    if (event.button !== 0 || spacePressed) return
+    if (event.button !== 0 || spacePressed || activeTool === 'hand' || obj.locked) {
+      return
+    }
     const worldPoint = getWorldPoint(event.clientX, event.clientY)
     containerRef.current?.setPointerCapture(event.pointerId)
     setDragState({
@@ -379,9 +408,38 @@ export default function InfiniteCanvas({
     const worldPoint = getWorldPoint(event.clientX, event.clientY)
 
     if (dragState.kind === 'move') {
-      const dx = worldPoint.x - dragState.startWorld.x
-      const dy = worldPoint.y - dragState.startWorld.y
+      const rawDx = worldPoint.x - dragState.startWorld.x
+      const rawDy = worldPoint.y - dragState.startWorld.y
       const movedSet = new Set(dragState.ids)
+
+      let snapDx = 0
+      let snapDy = 0
+      let guides: SnapGuide[] = []
+
+      if (dragState.ids.length === 1) {
+        const primary = dragState.snapshot.find((o) => o.id === dragState.ids[0])
+        if (primary && primary.type !== 'connector') {
+          const movingBox: Bounds = {
+            x: primary.x + rawDx,
+            y: primary.y + rawDy,
+            width: primary.width,
+            height: primary.height,
+          }
+          const others = dragState.snapshot.filter((o) => !movedSet.has(o.id))
+          const snap = computeSnapAndGuides(
+            movingBox,
+            others,
+            6 / viewport.zoom,
+          )
+          snapDx = snap.dx
+          snapDy = snap.dy
+          guides = snap.guides
+        }
+      }
+
+      setSnapGuides(guides)
+      const dx = rawDx + snapDx
+      const dy = rawDy + snapDy
 
       onPreviewObjects(() =>
         dragState.snapshot.map((item) => {
@@ -522,6 +580,7 @@ export default function InfiniteCanvas({
     }
 
     setDragState(null)
+    setSnapGuides([])
   }
 
   const marqueeBox =
@@ -537,7 +596,7 @@ export default function InfiniteCanvas({
   const cursorClass =
     dragState?.kind === 'pan'
       ? 'cursor-grabbing'
-      : spacePressed
+      : spacePressed || activeTool === 'hand'
         ? 'cursor-grab'
         : activeTool === 'select'
           ? 'cursor-default'
@@ -593,28 +652,25 @@ export default function InfiniteCanvas({
             if (obj.type !== 'connector') return null
             const { start, end } = resolveConnectorEndpoints(obj, objectsById)
             const isSelected = selectedSet.has(obj.id)
+            const pathD = buildCurvedConnectorPath(start, end)
 
             return (
               <g key={obj.id}>
                 {isSelected && (
-                  <line
-                    x1={start.x}
-                    y1={start.y}
-                    x2={end.x}
-                    y2={end.y}
+                  <path
+                    d={pathD}
+                    fill="none"
                     stroke="#0DAB9B"
                     strokeOpacity={0.28}
                     strokeWidth={8}
                     strokeLinecap="round"
                   />
                 )}
-                <line
-                  x1={start.x}
-                  y1={start.y}
-                  x2={end.x}
-                  y2={end.y}
+                <path
+                  d={pathD}
+                  fill="none"
                   stroke={obj.style.stroke || '#0DAB9B'}
-                  strokeWidth={obj.style.strokeWidth ?? 2.5}
+                  strokeWidth={obj.style.strokeWidth ?? 2}
                   strokeLinecap="round"
                   markerEnd="url(#aicanvas-arrow)"
                 />
@@ -636,6 +692,33 @@ export default function InfiniteCanvas({
               markerEnd="url(#aicanvas-arrow)"
             />
           )}
+
+          {/* Snap Alignment Guides */}
+          {snapGuides.map((guide, index) =>
+            guide.orientation === 'vertical' ? (
+              <line
+                key={`v-${index}`}
+                x1={guide.position}
+                y1={-5000}
+                x2={guide.position}
+                y2={5000}
+                stroke="#0DAB9B"
+                strokeWidth={1 / viewport.zoom}
+                strokeDasharray={`${4 / viewport.zoom} ${4 / viewport.zoom}`}
+              />
+            ) : (
+              <line
+                key={`h-${index}`}
+                x1={-5000}
+                y1={guide.position}
+                x2={5000}
+                y2={guide.position}
+                stroke="#0DAB9B"
+                strokeWidth={1 / viewport.zoom}
+                strokeDasharray={`${4 / viewport.zoom} ${4 / viewport.zoom}`}
+              />
+            ),
+          )}
         </svg>
 
         {/* Box Objects Layer */}
@@ -649,6 +732,7 @@ export default function InfiniteCanvas({
               object={obj}
               isSelected={isSelected}
               showResizeHandles={isSelected && selectedIds.length === 1}
+              showConnectionPorts={activeTool === 'connector'}
               isEditing={editingId === obj.id}
               onPointerDown={(event) => handleObjectPointerDown(event, obj)}
               onDoubleClick={() => onSetEditingId(obj.id)}
@@ -706,10 +790,15 @@ export default function InfiniteCanvas({
         </div>
       )}
 
+      {/* Bottom-Left Minimap */}
+      <div className="absolute bottom-4 left-4 z-20">
+        <CanvasMinimap objects={objects} viewport={viewport} />
+      </div>
+
       {/* Bottom-Right Zoom & Fit Controls */}
       <div
         onPointerDown={(event) => event.stopPropagation()}
-        className="absolute bottom-4 right-4 z-20 flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)]/95 p-1 shadow-[var(--shadow-md)] backdrop-blur-xs"
+        className="glass-panel-strong absolute bottom-16 right-3 z-20 flex items-center gap-1 rounded-xl p-1 sm:bottom-4 sm:right-4"
       >
         <button
           type="button"
