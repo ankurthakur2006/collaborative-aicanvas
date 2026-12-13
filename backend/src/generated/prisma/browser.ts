@@ -47,3 +47,8 @@ export type Canvas = Prisma.CanvasModel
  * 
  */
 export type CanvasObject = Prisma.CanvasObjectModel
+/**
+ * Model RefreshToken
+ * 
+ */
+export type RefreshToken = Prisma.RefreshTokenModel

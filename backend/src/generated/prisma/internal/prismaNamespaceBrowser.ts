@@ -56,7 +56,8 @@ export const ModelName = {
   Workspace: 'Workspace',
   WorkspaceMember: 'WorkspaceMember',
   Canvas: 'Canvas',
-  CanvasObject: 'CanvasObject'
+  CanvasObject: 'CanvasObject',
+  RefreshToken: 'RefreshToken'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -79,7 +80,7 @@ export const UserScalarFieldEnum = {
   id: 'id',
   name: 'name',
   email: 'email',
-  password: 'password',
+  passwordHash: 'passwordHash',
   avatar: 'avatar',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -149,6 +150,19 @@ export const CanvasObjectScalarFieldEnum = {
 } as const
 
 export type CanvasObjectScalarFieldEnum = (typeof CanvasObjectScalarFieldEnum)[keyof typeof CanvasObjectScalarFieldEnum]
+
+
+export const RefreshTokenScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  tokenHash: 'tokenHash',
+  tokenFamilyId: 'tokenFamilyId',
+  expiresAt: 'expiresAt',
+  revokedAt: 'revokedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type RefreshTokenScalarFieldEnum = (typeof RefreshTokenScalarFieldEnum)[keyof typeof RefreshTokenScalarFieldEnum]
 
 
 export const SortOrder = {
