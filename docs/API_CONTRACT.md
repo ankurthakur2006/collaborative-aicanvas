@@ -1,6 +1,6 @@
 # AICanvas — API & Database Contract
 
-**Status:** Initial Draft  
+**Status:** Updated Draft — Ready for Frontend Integration
 **Developers:** Ayush (Frontend), Ankur (Backend)  
 **Project:** AI-powered Collaborative Creation & Multi-User Canvas Platform
 
@@ -24,7 +24,7 @@ AICanvas uses a shared workspace architecture.
 
 | Field | Type | Description |
 |---|---|---|
-| id | String (UUID) | Primary key |
+| id | String (CUID) | Primary key |
 | name | String | User's display name |
 | email | String | Unique email |
 | passwordHash | String | Hashed password |
@@ -35,7 +35,7 @@ AICanvas uses a shared workspace architecture.
 
 | Field | Type | Description |
 |---|---|---|
-| id | String (UUID) | Primary key |
+| id | String (CUID) | Primary key |
 | name | String | Workspace name |
 | description | String? | Workspace description |
 | color | String | Workspace display color |
@@ -47,7 +47,7 @@ AICanvas uses a shared workspace architecture.
 
 | Field | Type | Description |
 |---|---|---|
-| id | String (UUID) | Primary key |
+| id | String (CUID) | Primary key |
 | workspaceId | String | Workspace reference |
 | userId | String | User reference |
 | role | Enum | owner, editor, viewer |
@@ -60,7 +60,7 @@ AICanvas uses a shared workspace architecture.
 
 | Field | Type | Description |
 |---|---|---|
-| id | String (UUID) | Primary key |
+| id | String (CUID) | Primary key |
 | workspaceId | String | Parent workspace |
 | name | String | Canvas name |
 | createdAt | DateTime | Creation time |
@@ -72,7 +72,7 @@ A workspace can contain multiple canvases.
 
 | Field | Type | Description |
 |---|---|---|
-| id | String (UUID) | Primary key |
+| id | String (CUID) | Primary key |
 | canvasId | String | Parent canvas |
 | type | String | sticky-note, text, shape, connector, image |
 | data | JSON | Object-specific properties |
@@ -119,7 +119,7 @@ All endpoints return JSON.
 
 ```json
 {
-  "id": "workspace-uuid",
+  "id": "workspace-UUID",
   "name": "Product Brainstorm",
   "description": "Ideas for our next product",
   "color": "#6366f1",
@@ -176,8 +176,8 @@ All endpoints return JSON.
 
 ```json
 {
-  "id": "object-uuid",
-  "canvasId": "canvas-uuid",
+  "id": "object-UUID",
+  "canvasId": "canvas-UUID",
   "type": "sticky-note",
   "data": {
     "x": 100,
@@ -225,7 +225,7 @@ Client sends:
 
 ```json
 {
-  "canvasId": "canvas-uuid"
+  "canvasId": "canvas-UUID"
 }
 ```
 
@@ -237,8 +237,8 @@ Client sends:
 
 ```json
 {
-  "canvasId": "canvas-uuid",
-  "objectId": "object-uuid",
+  "canvasId": "canvas-UUID",
+  "objectId": "object-UUID",
   "baseVersion": 1,
   "data": {
     "x": 200,
@@ -257,7 +257,7 @@ Successful operation:
 {
   "success": true,
   "data": {
-    "id": "object-uuid",
+    "id": "object-UUID",
     "version": 2
   }
 }
@@ -508,3 +508,450 @@ backend authorization is mandatory.
 **Authentication decision:** JWT access tokens with opaque rotating refresh
 tokens, Argon2id password hashing, REST JWT middleware and Socket.IO
 handshake authentication.
+
+## 11. Workspace Member APIs
+
+All endpoints require authentication. Only workspace owners can manage members.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/workspaces/:id/members` | List members |
+| POST | `/workspaces/:id/members` | Invite an existing registered user |
+| PATCH | `/workspaces/:id/members/:userId` | Update member role |
+| DELETE | `/workspaces/:id/members/:userId` | Remove member |
+
+Invitation request:
+
+```json
+{
+  "email": "teammate@example.com",
+  "role": "editor"
+}
+```
+
+Role update request:
+
+```json
+{
+  "role": "viewer"
+}
+```
+
+Only `editor` and `viewer` can be assigned. The owner role cannot be transferred through these endpoints.
+
+## 12. CanvasObject Data Structures
+
+Supported object types:
+
+- `sticky-note`
+- `text`
+- `shape`
+- `connector`
+- `image`
+
+### Sticky note
+
+```json
+{
+  "x": 100,
+  "y": 150,
+  "width": 200,
+  "height": 150,
+  "text": "New idea",
+  "color": "#fef08a"
+}
+```
+
+### Text
+
+```json
+{
+  "x": 120,
+  "y": 180,
+  "text": "Project title",
+  "fontSize": 24,
+  "fontFamily": "Inter",
+  "color": "#111827"
+}
+```
+
+### Shape
+
+```json
+{
+  "x": 240,
+  "y": 160,
+  "width": 180,
+  "height": 100,
+  "shape": "rectangle",
+  "fill": "#dbeafe",
+  "stroke": "#2563eb",
+  "strokeWidth": 2
+}
+```
+
+Supported shapes: rectangle, ellipse, diamond.
+
+### Connector
+
+```json
+{
+  "x": 0,
+  "y": 0,
+  "sourceObjectId": "cuid-source",
+  "targetObjectId": "cuid-target",
+  "sourceAnchor": "right",
+  "targetAnchor": "left",
+  "style": "solid",
+  "color": "#64748b"
+}
+```
+
+### Image
+
+```json
+{
+  "x": 300,
+  "y": 200,
+  "width": 320,
+  "height": 200,
+  "url": "https://cdn.example.com/image.png",
+  "alt": "Reference image",
+  "fit": "contain"
+}
+```
+
+## 13. JSON Merge Patch
+
+Object updates use partial JSON Merge Patch semantics.
+
+- Unspecified properties remain unchanged.
+- Properties set to `null` are removed.
+- Arrays are replaced entirely.
+- Object version validation is mandatory.
+
+Example:
+
+```json
+{
+  "baseVersion": 1,
+  "data": {
+    "x": 200,
+    "text": "Updated idea"
+  }
+}
+```
+
+The backend merges the supplied properties into the existing JSON data and increments the version.
+
+A stale version returns HTTP 409 with `VERSION_CONFLICT` and the latest object.
+
+## 14. Authentication Endpoints
+
+Base URL: `/api/auth`
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/register` | Register user |
+| POST | `/login` | Authenticate user |
+| POST | `/refresh` | Rotate refresh token |
+| POST | `/logout` | Revoke refresh token |
+| GET | `/me` | Get authenticated user |
+
+### Registration
+
+Request:
+
+```json
+{
+  "name": "Ankur",
+  "email": "ankur@example.com",
+  "password": "example-password"
+}
+```
+
+### Login
+
+Request:
+
+```json
+{
+  "email": "ankur@example.com",
+  "password": "example-password"
+}
+```
+
+Successful registration and login return:
+
+```json
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id": "cuid-user",
+      "name": "Ankur",
+      "email": "ankur@example.com"
+    },
+    "accessToken": "<jwt>",
+    "expiresIn": 900
+  }
+}
+```
+
+The server sets the opaque refresh token in a Secure, HttpOnly cookie.
+
+### Refresh
+
+Request: Browser sends the refresh cookie. No JSON body is required.
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "accessToken": "<new-jwt>",
+    "expiresIn": 900
+  }
+}
+```
+
+### Logout
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "loggedOut": true
+  }
+}
+```
+
+The server revokes the refresh token and clears its cookie.
+
+### Current user
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "cuid-user",
+    "name": "Ankur",
+    "email": "ankur@example.com"
+  }
+}
+```
+
+Password hashes and refresh-token hashes must never be returned.
+
+## 15. Refresh Token Rotation
+
+1. Refresh tokens are opaque, random and single-use.
+2. Only their hashes are stored in the database.
+3. Every successful refresh creates a replacement token.
+4. Rotation must be atomic.
+5. Concurrent refresh requests must use a single-flight mechanism on the frontend.
+6. Reuse of an already-rotated token revokes its entire token family.
+7. The user must log in again after token-family revocation.
+
+## 16. Socket.IO Event Contract
+
+Authentication:
+
+```javascript
+io(API_URL, {
+  auth: {
+    token: accessToken
+  }
+});
+```
+
+### canvas:join
+
+Request:
+
+```json
+{
+  "canvasId": "cuid-canvas"
+}
+```
+
+Acknowledgement:
+
+```json
+{
+  "success": true,
+  "data": {
+    "canvasId": "cuid-canvas",
+    "joined": true
+  }
+}
+```
+
+### canvas:leave
+
+Request:
+
+```json
+{
+  "canvasId": "cuid-canvas"
+}
+```
+
+Acknowledgement:
+
+```json
+{
+  "success": true,
+  "data": {
+    "canvasId": "cuid-canvas",
+    "left": true
+  }
+}
+```
+
+### object:create
+
+Request:
+
+```json
+{
+  "canvasId": "cuid-canvas",
+  "type": "sticky-note",
+  "data": {
+    "x": 100,
+    "y": 150,
+    "width": 200,
+    "height": 150,
+    "text": "New idea",
+    "color": "#fef08a"
+  }
+}
+```
+
+### object:update
+
+Request:
+
+```json
+{
+  "canvasId": "cuid-canvas",
+  "objectId": "cuid-object",
+  "baseVersion": 1,
+  "data": {
+    "x": 200
+  }
+}
+```
+
+### object:delete
+
+Request:
+
+```json
+{
+  "canvasId": "cuid-canvas",
+  "objectId": "cuid-object",
+  "baseVersion": 2
+}
+```
+
+All object mutations require acknowledgements.
+
+Success:
+
+```json
+{
+  "success": true,
+  "data": {
+    "objectId": "cuid-object",
+    "version": 2
+  }
+}
+```
+
+Failure:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VERSION_CONFLICT",
+    "message": "Object has been modified by another user."
+  }
+}
+```
+
+## 17. Canvas Synchronization
+
+After joining a canvas, the server emits `canvas:sync`.
+
+```json
+{
+  "canvasId": "cuid-canvas",
+  "workspaceId": "cuid-workspace",
+  "canvas": {
+    "id": "cuid-canvas",
+    "name": "Planning"
+  },
+  "objects": [
+    {
+      "id": "cuid-object",
+      "canvasId": "cuid-canvas",
+      "type": "sticky-note",
+      "data": {
+        "x": 100,
+        "y": 150,
+        "width": 200,
+        "height": 150,
+        "text": "New idea",
+        "color": "#fef08a"
+      },
+      "locked": false,
+      "version": 1
+    }
+  ],
+  "users": [
+    {
+      "userId": "cuid-user",
+      "name": "Ankur",
+      "avatar": null
+    }
+  ]
+}
+```
+
+Presence is temporary and is not stored as CanvasObject data.
+
+## 18. Standard Error Response
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "RESOURCE_NOT_FOUND",
+    "message": "Requested resource was not found."
+  }
+}
+```
+
+| HTTP status | Meaning |
+|---|---|
+| 400 | Validation error |
+| 401 | Unauthorized |
+| 403 | Forbidden |
+| 404 | Not found |
+| 409 | Conflict |
+| 500 | Internal server error |
+
+## 19. Identifier Convention
+
+All database IDs use Prisma CUID identifiers.
+
+This applies to User, Workspace, WorkspaceMember, Canvas, CanvasObject and RefreshToken.
+
+Existing database migration history must be preserved. No UUID conversion or database reset is required.
