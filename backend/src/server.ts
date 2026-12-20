@@ -1,7 +1,19 @@
 import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
 import { prisma } from "./lib/prisma";
+import authRoutes from "./routes/auth.routes";
 
 const app = express();
+
+app.use(
+  cors({
+    origin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
+    credentials: true,
+  })
+);
+app.use(express.json());
+app.use(cookieParser());
 
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -28,7 +40,9 @@ app.get("/db-test", async (req, res) => {
   }
 });
 
-const PORT = 5001;
+app.use("/api/auth", authRoutes);
+
+const PORT = Number(process.env.PORT) || 5001;
 
 app.listen(PORT, "127.0.0.1", () => {
   console.log(`Backend running at http://127.0.0.1:${PORT}`);

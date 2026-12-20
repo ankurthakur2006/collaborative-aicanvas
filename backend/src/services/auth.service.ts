@@ -185,11 +185,7 @@ export const refreshSession = async (rawToken: string) => {
         },
       });
 
-      throw new AuthError(
-        "REFRESH_TOKEN_REUSED",
-        401,
-        "Refresh token reuse detected. Please log in again."
-      );
+      return { status: "reused" as const };
     }
 
     if (storedToken.expiresAt <= new Date()) {
@@ -222,11 +218,7 @@ export const refreshSession = async (rawToken: string) => {
         },
       });
 
-      throw new AuthError(
-        "REFRESH_TOKEN_REUSED",
-        401,
-        "Refresh token reuse detected. Please log in again."
-      );
+      return { status: "reused" as const };
     }
 
     await tx.refreshToken.create({
@@ -238,11 +230,19 @@ export const refreshSession = async (rawToken: string) => {
       },
     });
 
-    return storedToken.user;
+    return { status: "ok" as const, user: storedToken.user };
   });
 
+  if (result.status === "reused") {
+    throw new AuthError(
+      "REFRESH_TOKEN_REUSED",
+      401,
+      "Refresh token reuse detected. Please log in again."
+    );
+  }
+
   return {
-    ...createSession(result),
+    ...createSession(result.user),
     refreshToken: newRefreshToken,
   };
 };
