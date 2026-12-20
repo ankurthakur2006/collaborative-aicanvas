@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import { prisma } from "./lib/prisma";
 import authRoutes from "./routes/auth.routes";
 import workspaceRoutes from "./routes/workspace.routes";
+import canvasRoutes from "./routes/canvas.routes";
 
 const app = express();
 
@@ -43,9 +44,14 @@ app.get("/db-test", async (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/workspaces", workspaceRoutes);
+app.use("/api/canvases", canvasRoutes);
+
+export { app };
 
 const PORT = Number(process.env.PORT) || 5001;
 
-app.listen(PORT, "127.0.0.1", () => {
-  console.log(`Backend running at http://127.0.0.1:${PORT}`);
-});
+if (process.env.NODE_ENV !== "test") {
+  app.listen(PORT, "127.0.0.1", () => {
+    console.log(`Backend running at http://127.0.0.1:${PORT}`);
+  });
+}

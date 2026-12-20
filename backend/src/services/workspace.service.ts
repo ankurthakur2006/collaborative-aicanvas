@@ -37,7 +37,7 @@ const formatWorkspace = (
   updatedAt: workspace.updatedAt,
 });
 
-const requireMembership = async (userId: string, workspaceId: string) => {
+export const requireMembership = async (userId: string, workspaceId: string) => {
   const membership = await prisma.workspaceMember.findUnique({
     where: {
       workspaceId_userId: { workspaceId, userId },
