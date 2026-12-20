@@ -1,7 +1,7 @@
 # AICanvas Backend Progress
 
 **Branch**: `ankur/backend-setup`
-**Estimated Completion**: ~28% (Phase 1 Authentication complete and runtime-verified)
+**Estimated Completion**: ~42% (Phase 1 Auth & Phase 2 Workspace APIs complete and runtime-verified)
 
 ---
 
@@ -63,4 +63,13 @@
   - Configured `cors` (with `credentials: true`), `express.json()`, `cookie-parser`, and `/api/auth` in `backend/src/server.ts` while preserving `/` and `/db-test`.
   - Runtime-tested `/`, `/db-test`, `/api/auth/register` (201), `/api/auth/me` (200), `/api/auth/refresh` (200 + cookie rotation), reuse detection (401 `REFRESH_TOKEN_REUSED` on both old and rotated tokens), `/api/auth/login` (200), and `/api/auth/logout` (200).
 - **Checks**: `npx tsc --noEmit` passed (0 errors); all 9 runtime endpoint checks passed.
-- **Next**: Phase 2 — Workspace APIs (`POST/GET/PATCH/DELETE /api/workspaces` and member management).
+- **Next**: Phase 3 — Canvas & Object APIs.
+
+### Phase 2: Workspace APIs (2026-12-20)
+- **Completed**:
+  - Created `backend/src/services/workspace.service.ts`, `backend/src/controllers/workspace.controller.ts`, and `backend/src/routes/workspace.routes.ts`.
+  - Mounted `/api/workspaces` in `backend/src/server.ts`.
+  - Enforced membership and owner-only RBAC for workspace metadata, deletion, and member management (`editor`/`viewer` roles).
+  - Runtime-tested all 9 workspace/member/RBAC scenarios against Supabase PostgreSQL.
+- **Checks**: `npx tsc --noEmit` passed (0 errors); all 9 runtime endpoint & RBAC checks passed.
+- **Next**: Phase 3 — Canvas & Object APIs.
