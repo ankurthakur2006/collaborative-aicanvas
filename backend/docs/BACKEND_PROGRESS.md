@@ -1,7 +1,7 @@
 # AICanvas Backend Progress
 
 **Branch**: `ankur/backend-setup`
-**Estimated Completion**: ~58% (Phases 1–3 REST APIs & Vitest integration tests complete)
+**Estimated Completion**: ~75% (Phases 1–4 REST + Socket.IO Real-Time Collaboration complete & tested)
 
 ---
 
@@ -29,13 +29,13 @@
 - [x] JSON Merge Patch & object versioning / conflict handling (`409 VERSION_CONFLICT`)
 - [x] Workspace & canvas permission checks (`owner`, `editor`, `viewer`, outsider)
 
-### Phase 4: Real-Time Collaboration (Socket.IO)
-- [ ] Initialize Socket.IO with Express HTTP server
-- [ ] Handshake JWT authentication
-- [ ] Join/leave canvas rooms
-- [ ] Broadcast `object:create`, `object:update`, `object:delete`
-- [ ] Live presence & cursors
-- [ ] Conflict resolution & version validation
+### Phase 4: Real-Time Collaboration (Socket.IO) (COMPLETE)
+- [x] Initialize Socket.IO with Express HTTP server
+- [x] Handshake JWT authentication
+- [x] Join/leave canvas rooms (`canvas:join`, `canvas:leave`, `canvas:sync`)
+- [x] Broadcast `object:create`, `object:update`, `object:delete` with acknowledgements
+- [x] Live presence (`user:joined`, `user:left`) & cursors (`cursor:move`)
+- [x] Conflict resolution & version validation (`VERSION_CONFLICT` with `latestObject`)
 
 ### Phase 5: Security & Authorization
 - [ ] Input validation & global error handling
@@ -74,6 +74,14 @@
 - **Checks**: `npx tsc --noEmit` passed (0 errors); `npm test` passed (10/10 integration tests).
 - **Next**: Phase 4 — Real-Time Collaboration (Socket.IO).
 
+### Phase 4: Real-Time Collaboration (Socket.IO) (2026-12-21)
+- **Completed**:
+  - Created `backend/src/socket/index.ts` with JWT handshake auth, in-memory per-canvas presence tracking, `canvas:join`/`canvas:leave`/`canvas:sync`, `user:joined`/`user:left`, `object:create`/`object:update`/`object:delete` (with acknowledgements, RBAC, and `VERSION_CONFLICT` handling), and `cursor:move`.
+  - Updated `backend/src/server.ts` to wrap Express in `http.createServer` and initialize Socket.IO.
+  - Added `backend/tests/socket.test.ts` (4 Socket.IO integration tests).
+- **Checks**: `npx tsc --noEmit` passed (0 errors); `npm test` passed (14/14 tests across `api.test.ts` and `socket.test.ts`).
+- **Next**: Phase 5 — Security & Authorization hardening (rate limiting, global error handler, input validation).
+
 ### Phase 2: Workspace APIs (2026-12-20)
 - **Completed**:
   - Created `backend/src/services/workspace.service.ts`, `backend/src/controllers/workspace.controller.ts`, and `backend/src/routes/workspace.routes.ts`.
@@ -91,3 +99,11 @@
   - Set up Vitest + Supertest (`backend/vitest.config.ts`, `backend/tests/api.test.ts`).
 - **Checks**: `npx tsc --noEmit` passed (0 errors); `npm test` passed (10/10 integration tests).
 - **Next**: Phase 4 — Real-Time Collaboration (Socket.IO).
+
+### Phase 4: Real-Time Collaboration (Socket.IO) (2026-12-21)
+- **Completed**:
+  - Created `backend/src/socket/index.ts` with JWT handshake auth, in-memory per-canvas presence tracking, `canvas:join`/`canvas:leave`/`canvas:sync`, `user:joined`/`user:left`, `object:create`/`object:update`/`object:delete` (with acknowledgements, RBAC, and `VERSION_CONFLICT` handling), and `cursor:move`.
+  - Updated `backend/src/server.ts` to wrap Express in `http.createServer` and initialize Socket.IO.
+  - Added `backend/tests/socket.test.ts` (4 Socket.IO integration tests).
+- **Checks**: `npx tsc --noEmit` passed (0 errors); `npm test` passed (14/14 tests across `api.test.ts` and `socket.test.ts`).
+- **Next**: Phase 5 — Security & Authorization hardening (rate limiting, global error handler, input validation).

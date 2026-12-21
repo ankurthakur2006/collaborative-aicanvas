@@ -1,3 +1,4 @@
+import http from "http";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -5,6 +6,7 @@ import { prisma } from "./lib/prisma";
 import authRoutes from "./routes/auth.routes";
 import workspaceRoutes from "./routes/workspace.routes";
 import canvasRoutes from "./routes/canvas.routes";
+import { initSocketServer } from "./socket";
 
 const app = express();
 
@@ -46,12 +48,15 @@ app.use("/api/auth", authRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/canvases", canvasRoutes);
 
-export { app };
+const httpServer = http.createServer(app);
+const io = initSocketServer(httpServer);
+
+export { app, httpServer, io };
 
 const PORT = Number(process.env.PORT) || 5001;
 
 if (process.env.NODE_ENV !== "test") {
-  app.listen(PORT, "127.0.0.1", () => {
+  httpServer.listen(PORT, "127.0.0.1", () => {
     console.log(`Backend running at http://127.0.0.1:${PORT}`);
   });
 }
