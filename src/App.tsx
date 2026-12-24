@@ -112,6 +112,8 @@ type StudioShellProps = {
   theme: Theme
   toggleTheme: () => void
   workspaces: Workspace[]
+  workspacesLoading: boolean
+  workspacesError: string | null
   createWorkspace: (input: WorkspaceInput) => Promise<Workspace> | Workspace
   updateWorkspace: (id: string, input: WorkspaceInput) => Promise<void> | void
   deleteWorkspace: (id: string) => Promise<void> | void
@@ -122,6 +124,8 @@ function StudioShell({
   theme,
   toggleTheme,
   workspaces,
+  workspacesLoading,
+  workspacesError,
   createWorkspace,
   updateWorkspace,
   deleteWorkspace,
@@ -187,6 +191,8 @@ function StudioShell({
           ) : (
             <Dashboard
               workspaces={workspaces}
+              loading={workspacesLoading}
+              error={workspacesError}
               createWorkspace={createWorkspace}
               updateWorkspace={updateWorkspace}
               deleteWorkspace={deleteWorkspace}
@@ -211,6 +217,8 @@ function AppRoutes() {
 
   const {
     workspaces,
+    loading: workspacesLoading,
+    error: workspacesError,
     createWorkspace,
     updateWorkspace,
     deleteWorkspace,
@@ -240,6 +248,8 @@ function AppRoutes() {
               theme={theme}
               toggleTheme={toggleTheme}
               workspaces={workspaces}
+              workspacesLoading={workspacesLoading}
+              workspacesError={workspacesError}
               createWorkspace={createWorkspace}
               updateWorkspace={updateWorkspace}
               deleteWorkspace={deleteWorkspace}

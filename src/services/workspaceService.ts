@@ -1,6 +1,7 @@
 import { apiRequest, isBackendConfigured } from './apiClient'
 import {
   INITIAL_WORKSPACES,
+  WORKSPACE_COLORS,
   type Workspace,
   type WorkspaceInput,
   type WorkspaceMember,
@@ -37,14 +38,32 @@ function formatRelativeTime(iso?: string): string {
   return `${diffDay}d ago`
 }
 
+function resolveWorkspaceColorClass(rawColor?: string): string {
+  if (!rawColor) return WORKSPACE_COLORS[0].value
+  if (!rawColor.startsWith('#')) return rawColor
+
+  const hex = rawColor.toLowerCase()
+  if (hex.includes('6366f1') || hex.includes('8b5cf6') || hex.includes('7c3aed')) {
+    return WORKSPACE_COLORS[1].value
+  }
+  if (hex.includes('0284c7') || hex.includes('38bdf8') || hex.includes('3b82f6')) {
+    return WORKSPACE_COLORS[2].value
+  }
+  if (hex.includes('10b981') || hex.includes('059669') || hex.includes('22c55e')) {
+    return WORKSPACE_COLORS[3].value
+  }
+  if (hex.includes('f43f5e') || hex.includes('e11d48') || hex.includes('ec4899')) {
+    return WORKSPACE_COLORS[4].value
+  }
+  return WORKSPACE_COLORS[0].value
+}
+
 export function fromBackendWorkspace(dto: BackendWorkspaceDto): Workspace {
   return {
     id: dto.id,
     name: dto.name,
     description: dto.description ?? '',
-    color:
-      dto.color ||
-      'bg-teal-100 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300',
+    color: resolveWorkspaceColorClass(dto.color),
     members: typeof dto.members === 'number' ? dto.members : 1,
     starred: Boolean(dto.starred),
     createdAt: dto.createdAt ?? new Date().toISOString(),

@@ -10,14 +10,14 @@
 
 | Feature Area | Status | Notes |
 |---|---|---|
-| API Client (`VITE_API_BASE_URL`, `credentials: 'include'`, single-flight 401 refresh) | **COMPLETE** | Implemented in `src/services/apiClient.ts` and unit-tested with mocked `fetch`. Live end-to-end verification against running backend is blocked until backend mounts routes + CORS. |
-| Authentication (`POST /auth/login`, `/register`, `/refresh`, `/logout`, `GET /auth/me`, session restore, protected routes) | **COMPLETE** | Wired in `src/services/authService.ts`, `src/context/AuthContext.tsx`, `LoginPage.tsx`, `RegisterPage.tsx`, `Header.tsx`, and `App.tsx`. |
-| Workspaces REST Integration (`GET`, `POST`, `PATCH`, `DELETE /workspaces`) | **COMPLETE** | Implemented in `src/services/workspaceService.ts` and `src/hooks/useWorkspaces.ts` with local-first fallback when `VITE_API_BASE_URL` is unset. |
-| Workspace Membership & Roles (`/workspaces/:id/members`, `owner` / `editor` / `viewer`) | **PARTIAL** | Frontend UI (`WorkspaceMembersModal.tsx`), role helpers, and REST calls are implemented. Exact `/workspaces/:id/members` request/response schemas are not yet detailed in `docs/API_CONTRACT.md` or implemented on `ankur/backend-setup`. |
-| Canvas & Object REST Integration (`/workspaces/:id/canvases`, `/canvases/:id`, `/canvases/:id/objects`) | **COMPLETE** | Implemented in `src/services/canvasService.ts`, `src/hooks/useCanvases.ts`, and `src/hooks/useCanvasObjects.ts` with HTTP `409 VERSION_CONFLICT` reconciliation. |
+| API Client (`VITE_API_BASE_URL`, `credentials: 'include'`, single-flight 401 refresh) | **COMPLETE** | Verified against `auth.controller.ts` & `auth.service.ts` on `ankur/backend-setup`. Live E2E blocked until backend mounts `authRoutes` + CORS in `server.ts`. |
+| Authentication (`POST /auth/login`, `/register`, `/refresh`, `/logout`, `GET /auth/me`, session restore, protected routes) | **COMPLETE** | Request/response envelopes (`{ success, data: { user: { id, name, email, avatar }, accessToken, expiresIn } }`) match `auth.controller.ts` & `auth.service.ts` exactly. |
+| Workspaces REST Integration (`GET`, `POST`, `PATCH`, `DELETE /workspaces`) | **PARTIAL** | Frontend REST integration, hex-to-Tailwind color normalization, and error surfacing are complete. Backend routes/controllers do not yet exist on `ankur/backend-setup`. |
+| Workspace Membership & Roles (`/workspaces/:id/members`, `owner` / `editor` / `viewer`) | **PARTIAL** | Frontend UI (`WorkspaceMembersModal.tsx`), role permissions, and REST calls are implemented. Exact `/workspaces/:id/members` payloads are not yet defined in `docs/API_CONTRACT.md` or implemented on `ankur/backend-setup`. |
+| Canvas & Object REST Integration (`/workspaces/:id/canvases`, `/canvases/:id`, `/canvases/:id/objects`) | **PARTIAL** | Frontend REST calls + `409 VERSION_CONFLICT` reconciliation are implemented against `docs/API_CONTRACT.md`. Backend routes/controllers do not yet exist on `ankur/backend-setup`. |
 | CanvasObject Serialization Adapter (`toBackendCanvasObject`, `fromBackendCanvasObject`, `baseVersion`) | **COMPLETE** | Implemented in `src/utils/canvasAdapter.ts` and tested for round-trip fidelity and minimal contract payloads. |
-| Socket.IO Real-Time Collaboration (`canvas:join/leave/sync`, `user:joined/left`, `object:create/update/delete`, `cursor:move`) | **COMPLETE** | Implemented in `src/services/socketService.ts` and `src/hooks/useCanvasSocket.ts` using `socket.io-client`; live server verification blocked until backend Socket.IO server is mounted. |
-| AI Prompt Bar Execution | **BLOCKED** | UI bar (`CanvasAiBar.tsx`) is ready (`⌘J`), but no AI endpoints exist in `docs/API_CONTRACT.md` or backend. |
+| Socket.IO Real-Time Collaboration (`canvas:join/leave/sync`, `user:joined/left`, `object:create/update/delete`, `cursor:move`) | **PARTIAL** | Frontend `socket.io-client` lifecycle, single-channel mutation routing (Socket.IO when connected, REST fallback when disconnected), and ack conflict handling are implemented. Backend Socket.IO server is not yet implemented on `ankur/backend-setup`. |
+| AI Prompt Bar Execution | **NOT STARTED** | Honest UI bar (`CanvasAiBar.tsx`) is ready (`⌘J`), but no AI endpoints exist in `docs/API_CONTRACT.md` or backend. |
 
 ---
 

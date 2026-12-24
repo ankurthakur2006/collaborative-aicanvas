@@ -122,11 +122,11 @@ export function useCanvasObjects(
   )
 
   const addObject = useCallback(
-    (obj: CanvasObject) => {
+    (obj: CanvasObject, skipRemote = false) => {
       const localObj = { ...obj, version: obj.version ?? 1 }
       commitObjects((current) => [...current, localObj])
 
-      if (useRemote && canvasApiService.isEnabled()) {
+      if (!skipRemote && useRemote && canvasApiService.isEnabled()) {
         void canvasApiService
           .createObject(canvasId, localObj)
           .then((saved) => {
@@ -146,7 +146,12 @@ export function useCanvasObjects(
   )
 
   const updateObject = useCallback(
-    (id: string, patch: Partial<CanvasObject>, commit = true) => {
+    (
+      id: string,
+      patch: Partial<CanvasObject>,
+      commit = true,
+      skipRemote = false,
+    ) => {
       const currentTarget = state.objects.find((o) => o.id === id)
 
       const updater = (current: CanvasObject[]) =>
@@ -163,7 +168,7 @@ export function useCanvasObjects(
       if (commit) {
         commitObjects(updater)
 
-        if (useRemote && canvasApiService.isEnabled() && currentTarget) {
+        if (!skipRemote && useRemote && canvasApiService.isEnabled() && currentTarget) {
           void canvasApiService
             .updateObject(canvasId, currentTarget, patch)
             .then((result) => {
@@ -194,7 +199,7 @@ export function useCanvasObjects(
   )
 
   const deleteObjects = useCallback(
-    (ids: string[]) => {
+    (ids: string[], skipRemote = false) => {
       if (ids.length === 0) return
       const idSet = new Set(ids)
 
@@ -223,7 +228,7 @@ export function useCanvasObjects(
           })
       })
 
-      if (useRemote && canvasApiService.isEnabled()) {
+      if (!skipRemote && useRemote && canvasApiService.isEnabled()) {
         for (const id of ids) {
           void canvasApiService.deleteObject(canvasId, id).catch((error) => {
             console.error('Failed to delete remote object:', error)

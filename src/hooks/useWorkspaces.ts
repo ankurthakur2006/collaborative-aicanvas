@@ -39,6 +39,7 @@ export function useWorkspaces(options: Options = {}) {
       })
       .catch((err: unknown) => {
         if (!active) return
+        setWorkspaces([])
         const msg =
           err instanceof Error ? err.message : 'Failed to load workspaces.'
         setError(msg)

@@ -18,6 +18,8 @@ import { ToastContainer, type ToastItem } from '../components/ui/Toast'
 
 type Props = {
   workspaces: Workspace[]
+  loading?: boolean
+  error?: string | null
   createWorkspace: (input: WorkspaceInput) => Promise<Workspace> | Workspace
   updateWorkspace: (id: string, input: WorkspaceInput) => Promise<void> | void
   deleteWorkspace: (id: string) => Promise<void> | void
@@ -33,6 +35,8 @@ type WorkspaceTab = 'recent' | 'starred' | 'shared'
 
 export default function Dashboard({
   workspaces,
+  loading = false,
+  error = null,
   createWorkspace,
   updateWorkspace,
   deleteWorkspace,
@@ -283,7 +287,23 @@ export default function Dashboard({
             </div>
           </div>
 
-          {activeTab === 'shared' ? (
+          {error ? (
+            <div
+              role="alert"
+              className="glass-panel flex min-h-44 flex-col items-center justify-center rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-6 py-8 text-center"
+            >
+              <p className="text-sm font-semibold text-[var(--danger)]">
+                Failed to load workspaces from backend
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                {error}
+              </p>
+            </div>
+          ) : loading ? (
+            <div className="glass-panel flex min-h-44 items-center justify-center rounded-2xl px-6 py-8 text-xs text-[var(--text-secondary)]">
+              Loading workspaces...
+            </div>
+          ) : activeTab === 'shared' ? (
             <div className="glass-panel flex min-h-56 flex-col items-center justify-center rounded-2xl border-dashed px-6 py-10 text-center">
               <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                 <Users size={20} />

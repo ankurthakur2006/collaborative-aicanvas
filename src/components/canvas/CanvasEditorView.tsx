@@ -139,7 +139,7 @@ export default function CanvasEditorView({
     const deletableObjects = selectedObjects.filter((obj) => !obj.locked)
     const deletableIds = deletableObjects.map((obj) => obj.id)
     if (deletableIds.length === 0) return
-    deleteObjects(deletableIds)
+    deleteObjects(deletableIds, socketConnected)
     if (socketConnected) {
       for (const obj of deletableObjects) {
         void emitObjectDelete(obj)
@@ -597,14 +597,14 @@ export default function CanvasEditorView({
             onChangeTool={setActiveTool}
             onSetEditingId={setEditingId}
             onAddObject={(obj) => {
-              addObject(obj)
+              addObject(obj, socketConnected)
               if (socketConnected) {
                 void emitObjectCreate(obj)
               }
             }}
             onUpdateObject={(id, patch, commit = true) => {
               const target = objects.find((o) => o.id === id)
-              updateObject(id, patch, commit)
+              updateObject(id, patch, commit, socketConnected)
               if (commit && socketConnected && target) {
                 void emitObjectUpdate(target, patch)
               }
