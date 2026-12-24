@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { Theme } from '../hooks/useTheme'
 import {
-  authService,
   getPasswordStrength,
   validateEmail,
 } from '../services/authService'
+import { useAuth } from '../context/AuthContext'
 import AuthLayout from '../components/auth/AuthLayout'
 
 type Props = {
@@ -22,6 +22,9 @@ type RegisterErrors = {
 }
 
 export default function RegisterPage({ theme, toggleTheme }: Props) {
+  const navigate = useNavigate()
+  const { register, isBackendEnabled } = useAuth()
+
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -30,6 +33,7 @@ export default function RegisterPage({ theme, toggleTheme }: Props) {
   const [showConfirm, setShowConfirm] = useState(false)
   const [errors, setErrors] = useState<RegisterErrors>({})
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [isErrorStatus, setIsErrorStatus] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   const strength = getPasswordStrength(password)
@@ -37,6 +41,7 @@ export default function RegisterPage({ theme, toggleTheme }: Props) {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setStatusMessage(null)
+    setIsErrorStatus(false)
 
     const nextErrors: RegisterErrors = {}
     if (!name.trim()) {
@@ -68,11 +73,16 @@ export default function RegisterPage({ theme, toggleTheme }: Props) {
 
     setSubmitting(true)
     try {
-      const result = await authService.register({
+      const result = await register({
         name: name.trim(),
         email: email.trim(),
         password,
       })
+      if (result.authenticated) {
+        navigate('/dashboard', { replace: true })
+        return
+      }
+      setIsErrorStatus(result.connected)
       setStatusMessage(result.message)
     } finally {
       setSubmitting(false)
@@ -202,7 +212,6 @@ export default function RegisterPage({ theme, toggleTheme }: Props) {
             </button>
           </div>
 
-          {/* Password strength guidance */}
           <div className="mt-2 flex items-center gap-2">
             <div className="flex flex-1 gap-1">
               {[1, 2, 3, 4].map((level) => (
@@ -277,17 +286,23 @@ export default function RegisterPage({ theme, toggleTheme }: Props) {
 
         {statusMessage && (
           <div
-            role="status"
-            className="rounded-xl border border-[var(--brand)]/35 bg-[var(--brand-soft)] p-3.5 text-xs leading-5 text-[var(--text-primary)]"
+            role={isErrorStatus ? 'alert' : 'status'}
+            className={`rounded-xl border p-3.5 text-xs leading-5 ${
+              isErrorStatus
+                ? 'border-[var(--danger)]/40 bg-[var(--danger-soft)] text-[var(--danger)]'
+                : 'border-[var(--brand)]/35 bg-[var(--brand-soft)] text-[var(--text-primary)]'
+            }`}
           >
             <p>{statusMessage}</p>
-            <Link
-              to="/dashboard"
-              className="mt-2 inline-flex items-center gap-1 font-semibold text-[var(--brand)] hover:underline"
-            >
-              <span>Open local workspace</span>
-              <ArrowRight size={13} />
-            </Link>
+            {!isBackendEnabled && (
+              <Link
+                to="/dashboard"
+                className="mt-2 inline-flex items-center gap-1 font-semibold text-[var(--brand)] hover:underline"
+              >
+                <span>Open local workspace</span>
+                <ArrowRight size={13} />
+              </Link>
+            )}
           </div>
         )}
 
@@ -296,7 +311,7 @@ export default function RegisterPage({ theme, toggleTheme }: Props) {
           disabled={submitting}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--brand-hover)] disabled:opacity-60"
         >
-          <span>{submitting ? 'Submitting...' : 'Create account'}</span>
+          <span>{submitting ? 'Creating account...' : 'Create account'}</span>
           <ArrowRight size={16} />
         </button>
       </form>

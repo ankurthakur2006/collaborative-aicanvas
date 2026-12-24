@@ -1,15 +1,59 @@
+import { apiRequest, isBackendConfigured } from './apiClient'
 import {
   INITIAL_WORKSPACES,
   type Workspace,
   type WorkspaceInput,
+  type WorkspaceMember,
+  type WorkspaceMemberInviteInput,
+  type WorkspaceRole,
 } from '../types/workspace'
 
 const WORKSPACE_STORAGE_KEY = 'aicanvas-workspaces'
 
-/**
- * Persistence boundary for workspaces.
- * Currently backed by localStorage; ready to swap or sync with REST + Socket.IO services.
- */
+type BackendWorkspaceDto = {
+  id: string
+  name: string
+  description?: string | null
+  color?: string
+  members?: number
+  starred?: boolean
+  role?: WorkspaceRole
+  createdAt?: string
+  updatedAt?: string
+}
+
+function formatRelativeTime(iso?: string): string {
+  if (!iso) return 'Just now'
+  const ts = Date.parse(iso)
+  if (Number.isNaN(ts)) return iso
+
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
+  if (diffSec < 60) return 'Just now'
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `${diffMin}m ago`
+  const diffHr = Math.floor(diffMin / 60)
+  if (diffHr < 24) return `${diffHr}h ago`
+  const diffDay = Math.floor(diffHr / 24)
+  return `${diffDay}d ago`
+}
+
+export function fromBackendWorkspace(dto: BackendWorkspaceDto): Workspace {
+  return {
+    id: dto.id,
+    name: dto.name,
+    description: dto.description ?? '',
+    color:
+      dto.color ||
+      'bg-teal-100 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300',
+    members: typeof dto.members === 'number' ? dto.members : 1,
+    starred: Boolean(dto.starred),
+    createdAt: dto.createdAt ?? new Date().toISOString(),
+    updatedAt: dto.updatedAt,
+    updated: formatRelativeTime(dto.updatedAt ?? dto.createdAt),
+    role: dto.role,
+  }
+}
+
 export interface WorkspaceRepository {
   loadAll: () => Workspace[]
   saveAll: (workspaces: Workspace[]) => void
@@ -50,5 +94,83 @@ export function createLocalWorkspace(input: WorkspaceInput): Workspace {
     members: 1,
     starred: false,
     createdAt: new Date().toISOString(),
+    role: 'owner',
   }
+}
+
+export const workspaceApiService = {
+  isEnabled(): boolean {
+    return isBackendConfigured()
+  },
+
+  async listWorkspaces(): Promise<Workspace[]> {
+    const dtos = await apiRequest<BackendWorkspaceDto[]>('/workspaces', {
+      method: 'GET',
+    })
+    return dtos.map(fromBackendWorkspace)
+  },
+
+  async createWorkspace(input: WorkspaceInput): Promise<Workspace> {
+    const dto = await apiRequest<BackendWorkspaceDto>('/workspaces', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+    return fromBackendWorkspace(dto)
+  },
+
+  async updateWorkspace(
+    id: string,
+    patch: Partial<WorkspaceInput> & { starred?: boolean },
+  ): Promise<Workspace> {
+    const dto = await apiRequest<BackendWorkspaceDto>(`/workspaces/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    })
+    return fromBackendWorkspace(dto)
+  },
+
+  async deleteWorkspace(id: string): Promise<void> {
+    await apiRequest<unknown>(`/workspaces/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
+  async listMembers(workspaceId: string): Promise<WorkspaceMember[]> {
+    return apiRequest<WorkspaceMember[]>(`/workspaces/${workspaceId}/members`, {
+      method: 'GET',
+    })
+  },
+
+  async inviteMember(
+    workspaceId: string,
+    input: WorkspaceMemberInviteInput,
+  ): Promise<WorkspaceMember> {
+    return apiRequest<WorkspaceMember>(`/workspaces/${workspaceId}/members`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  },
+
+  async updateMemberRole(
+    workspaceId: string,
+    memberId: string,
+    role: WorkspaceRole,
+  ): Promise<WorkspaceMember> {
+    return apiRequest<WorkspaceMember>(
+      `/workspaces/${workspaceId}/members/${memberId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      },
+    )
+  },
+
+  async removeMember(workspaceId: string, memberId: string): Promise<void> {
+    await apiRequest<unknown>(
+      `/workspaces/${workspaceId}/members/${memberId}`,
+      {
+        method: 'DELETE',
+      },
+    )
+  },
 }

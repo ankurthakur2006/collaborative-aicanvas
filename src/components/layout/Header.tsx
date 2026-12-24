@@ -3,6 +3,7 @@ import {
   Bell,
   Home,
   LogIn,
+  LogOut,
   Menu,
   Moon,
   Plus,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Theme } from '../../hooks/useTheme'
+import { useAuth } from '../../context/AuthContext'
 
 type HeaderProps = {
   title: string
@@ -42,6 +44,10 @@ function Header({
   onOpenMobileMenu,
   onCreateWorkspace,
 }: HeaderProps) {
+  const { user, status: authStatus, logout } = useAuth()
+  const displayName = user?.name ?? 'Ayush'
+  const displayInitial = displayName.charAt(0).toUpperCase() || 'A'
+  const isAuthenticated = authStatus === 'authenticated'
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -107,11 +113,11 @@ function Header({
           {title === 'Dashboard' || title === 'My Workspaces' ? (
             <p className="truncate text-sm text-[var(--text-secondary)]">
               <span className="font-semibold text-[var(--text-primary)]">
-                {getGreeting()}, Ayush
+                {getGreeting()}, {displayName}
               </span>{' '}
               <span className="hidden sm:inline">
                 — {workspaceCount} workspace{workspaceCount === 1 ? '' : 's'}{' '}
-                saved locally
+                {isAuthenticated ? 'synced' : 'saved locally'}
               </span>
             </p>
           ) : (
@@ -218,7 +224,7 @@ function Header({
             aria-expanded={profileOpen}
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--brand-soft)] text-xs font-bold text-[var(--brand)] transition hover:border-[var(--brand)]"
           >
-            A
+            {displayInitial}
           </button>
 
           {profileOpen && (
@@ -229,10 +235,10 @@ function Header({
             >
               <div className="border-b border-[var(--border)] pb-3">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  Ayush
+                  {displayName}
                 </p>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Local Studio Mode
+                  {isAuthenticated ? user?.email : 'Local Studio Mode'}
                 </p>
               </div>
               <div className="mt-2.5 space-y-1">
@@ -244,22 +250,38 @@ function Header({
                   <Home size={13} className="text-[var(--brand)]" />
                   <span>Public Homepage</span>
                 </Link>
-                <Link
-                  to="/login"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
-                >
-                  <LogIn size={13} className="text-[var(--brand)]" />
-                  <span>Sign in</span>
-                </Link>
-                <Link
-                  to="/register"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
-                >
-                  <UserPlus size={13} className="text-[var(--brand)]" />
-                  <span>Create account</span>
-                </Link>
+                {isAuthenticated ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false)
+                      void logout()
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
+                  >
+                    <LogOut size={13} />
+                    <span>Sign out</span>
+                  </button>
+                ) : (
+                  <>
+                    <Link
+                      to="/login"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                    >
+                      <LogIn size={13} className="text-[var(--brand)]" />
+                      <span>Sign in</span>
+                    </Link>
+                    <Link
+                      to="/register"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                    >
+                      <UserPlus size={13} className="text-[var(--brand)]" />
+                      <span>Create account</span>
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
           )}

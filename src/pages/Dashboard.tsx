@@ -18,10 +18,10 @@ import { ToastContainer, type ToastItem } from '../components/ui/Toast'
 
 type Props = {
   workspaces: Workspace[]
-  createWorkspace: (input: WorkspaceInput) => Workspace
-  updateWorkspace: (id: string, input: WorkspaceInput) => void
-  deleteWorkspace: (id: string) => void
-  toggleFavorite: (id: string) => void
+  createWorkspace: (input: WorkspaceInput) => Promise<Workspace> | Workspace
+  updateWorkspace: (id: string, input: WorkspaceInput) => Promise<void> | void
+  deleteWorkspace: (id: string) => Promise<void> | void
+  toggleFavorite: (id: string) => Promise<void> | void
   search: string
   onSearchChange: (value: string) => void
   onNavigateSection: (section: NavItem) => void
@@ -86,18 +86,24 @@ export default function Dashboard({
     onCloseExternalCreate?.()
   }
 
-  const handleFormSubmit = (input: WorkspaceInput) => {
-    if (effectiveModalMode === 'create') {
-      createWorkspace(input)
-      onSearchChange('')
-      setActiveTab('recent')
-      pushToast(`Workspace "${input.name}" created`)
-    } else if (effectiveModalMode === 'edit' && selectedWorkspace) {
-      updateWorkspace(selectedWorkspace.id, input)
-      pushToast(`Workspace "${input.name}" updated`)
+  const handleFormSubmit = async (input: WorkspaceInput) => {
+    try {
+      if (effectiveModalMode === 'create') {
+        await createWorkspace(input)
+        onSearchChange('')
+        setActiveTab('recent')
+        pushToast(`Workspace "${input.name}" created`)
+      } else if (effectiveModalMode === 'edit' && selectedWorkspace) {
+        await updateWorkspace(selectedWorkspace.id, input)
+        pushToast(`Workspace "${input.name}" updated`)
+      }
+      handleCloseModal()
+    } catch (err: unknown) {
+      pushToast(
+        err instanceof Error ? err.message : 'Workspace operation failed',
+        'info',
+      )
     }
-
-    handleCloseModal()
   }
 
   const hasFilters = Boolean(search.trim()) || activeTab === 'starred'

@@ -18,16 +18,19 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Canvas, CanvasObject, CanvasTool } from '../../types/canvas'
-import type { Workspace } from '../../types/workspace'
+import { canEditCanvasContent, type Workspace } from '../../types/workspace'
 import type { Theme } from '../../hooks/useTheme'
+import { useAuth } from '../../context/AuthContext'
 import { useCanvasObjects } from '../../hooks/useCanvasObjects'
 import { useCanvasViewport } from '../../hooks/useCanvasViewport'
+import { useCanvasSocket } from '../../hooks/useCanvasSocket'
 import CanvasToolbar from './CanvasToolbar'
 import CanvasInspector from './CanvasInspector'
 import CanvasFloatingBar from './CanvasFloatingBar'
 import CanvasAiBar from './CanvasAiBar'
 import PresenceBar from './PresenceBar'
 import InfiniteCanvas from './InfiniteCanvas'
+import WorkspaceMembersModal from '../workspace/WorkspaceMembersModal'
 
 type Props = {
   workspace: Workspace
@@ -58,6 +61,10 @@ export default function CanvasEditorView({
   onToggleFavorite,
   onEditWorkspace,
 }: Props) {
+  const { user, status: authStatus, isBackendEnabled } = useAuth()
+  const isRemoteMode = isBackendEnabled && authStatus === 'authenticated'
+  const isReadOnly = !canEditCanvasContent(workspace.role)
+
   const [activeTool, setActiveTool] = useState<CanvasTool>('select')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -65,7 +72,8 @@ export default function CanvasEditorView({
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   )
   const [canvasMenuOpen, setCanvasMenuOpen] = useState(false)
-  const [shareOpen, setShareOpen] = useState(false)
+  const [membersModalOpen, setMembersModalOpen] = useState(false)
+  const [conflictNotice, setConflictNotice] = useState<string | null>(null)
   const canvasStageRef = useRef<HTMLDivElement>(null)
 
   const {
@@ -77,9 +85,36 @@ export default function CanvasEditorView({
     deleteObjects,
     previewObjects,
     pushHistorySnapshot,
+    replaceAllObjects,
+    applyRemoteObjectUpsert,
+    applyRemoteObjectDelete,
     undo,
     redo,
-  } = useCanvasObjects(activeCanvas.id, () => onTouchCanvas(activeCanvas.id))
+  } = useCanvasObjects(activeCanvas.id, {
+    useRemote: isRemoteMode,
+    onMutate: () => onTouchCanvas(activeCanvas.id),
+    onConflict: (message) => setConflictNotice(message),
+  })
+
+  const {
+    connected: socketConnected,
+    users: liveUsers,
+    cursors: remoteCursors,
+    emitObjectCreate,
+    emitObjectUpdate,
+    emitObjectDelete,
+    emitCursorMove,
+  } = useCanvasSocket({
+    canvasId: activeCanvas.id,
+    enabled: isRemoteMode,
+    onSyncObjects: replaceAllObjects,
+    onRemoteObjectUpsert: applyRemoteObjectUpsert,
+    onRemoteObjectDelete: applyRemoteObjectDelete,
+    onVersionConflict: (latestObj, message) => {
+      applyRemoteObjectUpsert(latestObj)
+      setConflictNotice(message)
+    },
+  })
 
   const {
     viewport,
@@ -100,11 +135,16 @@ export default function CanvasEditorView({
     selectedObjects.length === 1 ? selectedObjects[0] : undefined
 
   const handleDeleteSelected = () => {
-    const deletableIds = selectedObjects
-      .filter((obj) => !obj.locked)
-      .map((obj) => obj.id)
+    if (isReadOnly) return
+    const deletableObjects = selectedObjects.filter((obj) => !obj.locked)
+    const deletableIds = deletableObjects.map((obj) => obj.id)
     if (deletableIds.length === 0) return
     deleteObjects(deletableIds)
+    if (socketConnected) {
+      for (const obj of deletableObjects) {
+        void emitObjectDelete(obj)
+      }
+    }
     setSelectedIds((prev) => prev.filter((id) => !deletableIds.includes(id)))
     setEditingId(null)
   }
@@ -191,7 +231,7 @@ export default function CanvasEditorView({
           break
         case 'escape':
           setCanvasMenuOpen(false)
-          setShareOpen(false)
+          setMembersModalOpen(false)
           if (activeTool !== 'select') {
             setActiveTool('select')
           } else if (selectedIds.length > 0) {
@@ -287,7 +327,6 @@ export default function CanvasEditorView({
               type="button"
               onClick={() => {
                 setCanvasMenuOpen((v) => !v)
-                setShareOpen(false)
               }}
               aria-expanded={canvasMenuOpen}
               className="inline-flex max-w-44 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--brand)]/50"
@@ -371,7 +410,11 @@ export default function CanvasEditorView({
 
           <span className="hidden items-center gap-1.5 whitespace-nowrap text-[11px] text-[var(--text-muted)] xl:inline-flex">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
-            Saved locally
+            {isRemoteMode
+              ? socketConnected
+                ? 'Synced'
+                : 'Connecting...'
+              : 'Saved locally'}
           </span>
         </div>
 
@@ -447,7 +490,11 @@ export default function CanvasEditorView({
             </button>
           </div>
 
-          <PresenceBar />
+          <PresenceBar
+            connected={socketConnected}
+            users={liveUsers}
+            currentUserName={user?.name ?? 'Ayush'}
+          />
 
           {/* Favorite Workspace */}
           <button
@@ -463,33 +510,19 @@ export default function CanvasEditorView({
             />
           </button>
 
-          {/* Share */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-label="Share workspace"
-              onClick={() => {
-                setShareOpen((v) => !v)
-                setCanvasMenuOpen(false)
-              }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3 text-xs font-semibold text-[var(--brand-contrast)] transition hover:bg-[var(--brand-hover)]"
-            >
-              <Share2 size={13} />
-              <span className="hidden sm:inline">Share</span>
-            </button>
-
-            {shareOpen && (
-              <div className="glass-panel-strong animate-modal-in absolute right-0 top-full z-40 mt-1.5 w-64 rounded-xl p-3.5 text-xs">
-                <p className="font-semibold text-[var(--text-primary)]">
-                  Sharing &amp; Permissions
-                </p>
-                <p className="mt-1 leading-5 text-[var(--text-secondary)]">
-                  This workspace is stored locally in your browser. Invite links
-                  and live collaboration require backend sync.
-                </p>
-              </div>
-            )}
-          </div>
+          {/* Share / Members */}
+          <button
+            type="button"
+            aria-label="Share workspace"
+            onClick={() => {
+              setMembersModalOpen(true)
+              setCanvasMenuOpen(false)
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3 text-xs font-semibold text-[var(--brand-contrast)] transition hover:bg-[var(--brand-hover)]"
+          >
+            <Share2 size={13} />
+            <span className="hidden sm:inline">Share</span>
+          </button>
 
           {/* Theme Toggle */}
           <button
@@ -557,11 +590,25 @@ export default function CanvasEditorView({
             activeTool={activeTool}
             editingId={editingId}
             viewport={viewport}
+            readOnly={isReadOnly}
+            remoteCursors={remoteCursors}
+            onCursorMove={(pt) => emitCursorMove(pt.x, pt.y)}
             onSelectIds={setSelectedIds}
             onChangeTool={setActiveTool}
             onSetEditingId={setEditingId}
-            onAddObject={addObject}
-            onUpdateObject={updateObject}
+            onAddObject={(obj) => {
+              addObject(obj)
+              if (socketConnected) {
+                void emitObjectCreate(obj)
+              }
+            }}
+            onUpdateObject={(id, patch, commit = true) => {
+              const target = objects.find((o) => o.id === id)
+              updateObject(id, patch, commit)
+              if (commit && socketConnected && target) {
+                void emitObjectUpdate(target, patch)
+              }
+            }}
             onPreviewObjects={previewObjects}
             onPushHistorySnapshot={pushHistorySnapshot}
             onPanBy={panBy}
@@ -571,6 +618,22 @@ export default function CanvasEditorView({
             onResetZoom={resetZoom}
             onFitToContent={fitToContent}
           />
+
+          {conflictNotice && (
+            <div
+              role="alert"
+              className="glass-panel-strong absolute left-1/2 top-16 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-[var(--warning)]/45 px-3.5 py-2 text-xs text-[var(--text-primary)]"
+            >
+              <span>{conflictNotice}</span>
+              <button
+                type="button"
+                onClick={() => setConflictNotice(null)}
+                className="font-semibold text-[var(--brand)] hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
 
           {/* Bottom-Center Floating AI Bar */}
           <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 px-1 sm:bottom-4 lg:max-w-lg">
@@ -598,6 +661,14 @@ export default function CanvasEditorView({
           </div>
         )}
       </div>
+
+      {membersModalOpen && (
+        <WorkspaceMembersModal
+          workspace={workspace}
+          isRemoteMode={isRemoteMode}
+          onClose={() => setMembersModalOpen(false)}
+        />
+      )}
     </div>
   )
 }

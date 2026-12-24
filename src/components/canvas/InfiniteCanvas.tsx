@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Maximize2,
   Minus,
+  MousePointer2,
   Plus,
   RotateCcw,
 } from 'lucide-react'
+import type { RemoteCursor } from '../../services/socketService'
 import type {
   Bounds,
   CanvasObject,
@@ -46,6 +48,9 @@ type Props = {
   activeTool: CanvasTool
   editingId: string | null
   viewport: CanvasViewport
+  readOnly?: boolean
+  remoteCursors?: RemoteCursor[]
+  onCursorMove?: (worldPoint: Point) => void
   onSelectIds: (ids: string[]) => void
   onChangeTool: (tool: CanvasTool) => void
   onSetEditingId: (id: string | null) => void
@@ -101,6 +106,9 @@ export default function InfiniteCanvas({
   activeTool,
   editingId,
   viewport,
+  readOnly = false,
+  remoteCursors = [],
+  onCursorMove,
   onSelectIds,
   onChangeTool,
   onSetEditingId,
@@ -255,10 +263,11 @@ export default function InfiniteCanvas({
 
     // Creation tools
     if (
-      activeTool === 'sticky' ||
-      activeTool === 'text' ||
-      activeTool === 'rectangle' ||
-      activeTool === 'ellipse'
+      !readOnly &&
+      (activeTool === 'sticky' ||
+        activeTool === 'text' ||
+        activeTool === 'rectangle' ||
+        activeTool === 'ellipse')
     ) {
       const created = createDefaultObject(activeTool, worldPoint, nextZIndex)
       onAddObject(created)
@@ -348,10 +357,12 @@ export default function InfiniteCanvas({
       onSelectIds(nextSelection)
     }
 
-    const movableIds = nextSelection.filter((id) => {
-      const target = objectsById.get(id)
-      return target && !target.locked
-    })
+    const movableIds = readOnly
+      ? []
+      : nextSelection.filter((id) => {
+          const target = objectsById.get(id)
+          return target && !target.locked
+        })
 
     if (movableIds.length === 0) return
 
@@ -391,6 +402,11 @@ export default function InfiniteCanvas({
   }
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (onCursorMove) {
+      const worldPt = getWorldPoint(event.clientX, event.clientY)
+      onCursorMove(worldPt)
+    }
+
     if (!dragState) return
 
     if (dragState.kind === 'pan') {
@@ -762,6 +778,23 @@ export default function InfiniteCanvas({
             className="pointer-events-none absolute rounded-sm border border-[var(--brand)] bg-[var(--brand)]/12"
           />
         )}
+
+        {/* Live Remote Collaborator Cursors */}
+        {remoteCursors.map((cursor) => (
+          <div
+            key={cursor.userId}
+            style={{ left: cursor.x, top: cursor.y }}
+            className="pointer-events-none absolute z-50 flex items-center gap-1"
+          >
+            <MousePointer2
+              size={14}
+              className="fill-[var(--brand)] text-white drop-shadow-xs"
+            />
+            <span className="rounded-full bg-[var(--brand)] px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs">
+              {cursor.name}
+            </span>
+          </div>
+        ))}
       </div>
 
       {/* Empty Canvas Hint */}

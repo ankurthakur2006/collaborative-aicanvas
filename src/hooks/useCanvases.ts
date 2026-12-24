@@ -1,40 +1,89 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Canvas } from '../types/canvas'
 import {
+  canvasApiService,
   createCanvasRecord,
   localCanvasRepository,
 } from '../services/canvasService'
 
-export function useCanvases(workspaceId: string) {
+type Options = {
+  useRemote?: boolean
+}
+
+export function useCanvases(workspaceId: string, options: Options = {}) {
+  const useRemote = Boolean(options.useRemote && canvasApiService.isEnabled())
+
   const [canvases, setCanvases] = useState<Canvas[]>(() =>
-    localCanvasRepository.loadCanvases(workspaceId),
+    useRemote ? [] : localCanvasRepository.loadCanvases(workspaceId),
   )
+  const [loading, setLoading] = useState<boolean>(useRemote)
 
   useEffect(() => {
-    localCanvasRepository.saveCanvases(workspaceId, canvases)
-  }, [workspaceId, canvases])
+    if (!useRemote) {
+      localCanvasRepository.saveCanvases(workspaceId, canvases)
+    }
+  }, [useRemote, workspaceId, canvases])
+
+  useEffect(() => {
+    if (!useRemote) return
+    let active = true
+
+    void canvasApiService
+      .listCanvases(workspaceId)
+      .then((list) => {
+        if (!active) return
+        setCanvases(list)
+      })
+      .catch((error) => {
+        console.error('Could not load remote canvases:', error)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [useRemote, workspaceId])
 
   const createCanvas = useCallback(
-    (name: string) => {
+    async (name: string): Promise<Canvas> => {
+      if (useRemote) {
+        const created = await canvasApiService.createCanvas(workspaceId, name)
+        setCanvases((current) => [created, ...current])
+        return created
+      }
+
       const canvas = createCanvasRecord(workspaceId, name)
       setCanvases((current) => [canvas, ...current])
       return canvas
     },
-    [workspaceId],
+    [useRemote, workspaceId],
   )
 
-  const renameCanvas = useCallback((canvasId: string, name: string) => {
-    const trimmed = name.trim()
-    if (!trimmed) return
+  const renameCanvas = useCallback(
+    async (canvasId: string, name: string): Promise<void> => {
+      const trimmed = name.trim()
+      if (!trimmed) return
 
-    setCanvases((current) =>
-      current.map((canvas) =>
-        canvas.id === canvasId
-          ? { ...canvas, name: trimmed, updatedAt: new Date().toISOString() }
-          : canvas,
-      ),
-    )
-  }, [])
+      if (useRemote) {
+        const updated = await canvasApiService.renameCanvas(canvasId, trimmed)
+        setCanvases((current) =>
+          current.map((c) => (c.id === canvasId ? updated : c)),
+        )
+        return
+      }
+
+      setCanvases((current) =>
+        current.map((canvas) =>
+          canvas.id === canvasId
+            ? { ...canvas, name: trimmed, updatedAt: new Date().toISOString() }
+            : canvas,
+        ),
+      )
+    },
+    [useRemote],
+  )
 
   const touchCanvas = useCallback((canvasId: string) => {
     setCanvases((current) =>
@@ -46,12 +95,21 @@ export function useCanvases(workspaceId: string) {
     )
   }, [])
 
-  const deleteCanvas = useCallback((canvasId: string) => {
-    localCanvasRepository.deleteCanvasObjects(canvasId)
-    setCanvases((current) =>
-      current.filter((canvas) => canvas.id !== canvasId),
-    )
-  }, [])
+  const deleteCanvas = useCallback(
+    async (canvasId: string): Promise<void> => {
+      if (useRemote) {
+        await canvasApiService.deleteCanvas(canvasId)
+        setCanvases((current) => current.filter((c) => c.id !== canvasId))
+        return
+      }
+
+      localCanvasRepository.deleteCanvasObjects(canvasId)
+      setCanvases((current) =>
+        current.filter((canvas) => canvas.id !== canvasId),
+      )
+    },
+    [useRemote],
+  )
 
   const getCanvas = useCallback(
     (canvasId: string) =>
@@ -61,6 +119,7 @@ export function useCanvases(workspaceId: string) {
 
   return {
     canvases,
+    loading,
     createCanvas,
     renameCanvas,
     touchCanvas,

@@ -1,7 +1,16 @@
-import { isBackendConfigured } from './apiClient'
+import {
+  ApiError,
+  apiRequest,
+  clearAuthToken,
+  isBackendConfigured,
+  refreshAccessToken,
+  setAuthToken,
+} from './apiClient'
 import type {
   AuthActionResult,
+  AuthSessionPayload,
   AuthState,
+  AuthUser,
   LoginCredentials,
   RegisterPayload,
 } from '../types/auth'
@@ -10,48 +19,119 @@ export interface AuthService {
   getInitialState: () => AuthState
   login: (credentials: LoginCredentials) => Promise<AuthActionResult>
   register: (payload: RegisterPayload) => Promise<AuthActionResult>
+  logout: () => Promise<void>
+  restoreSession: () => Promise<AuthUser | null>
 }
 
 export const authService: AuthService = {
   getInitialState(): AuthState {
     return {
-      status: 'unauthenticated',
+      status: isBackendConfigured() ? 'loading' : 'unauthenticated',
       user: null,
     }
   },
 
   async login(credentials: LoginCredentials): Promise<AuthActionResult> {
-    // Do not store passwords or invent endpoints/tokens before backend contract is finalized.
-    void credentials
     if (!isBackendConfigured()) {
       return {
         connected: false,
+        authenticated: false,
         message:
           'Account authentication is not yet connected to the backend. You can explore the full local-first workspace in the meantime.',
       }
     }
 
-    return {
-      connected: false,
-      message:
-        'Backend auth endpoint integration is pending the finalized API contract.',
+    try {
+      const session = await apiRequest<AuthSessionPayload>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(credentials),
+        skipAuthRefresh: true,
+      })
+
+      setAuthToken(session.accessToken)
+      return {
+        connected: true,
+        authenticated: true,
+        user: session.user,
+        message: 'Signed in successfully.',
+      }
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : 'Unable to reach authentication server.'
+      return {
+        connected: true,
+        authenticated: false,
+        message,
+      }
     }
   },
 
   async register(payload: RegisterPayload): Promise<AuthActionResult> {
-    void payload
     if (!isBackendConfigured()) {
       return {
         connected: false,
+        authenticated: false,
         message:
           'Account registration is not yet connected to the backend. You can explore the full local-first workspace in the meantime.',
       }
     }
 
-    return {
-      connected: false,
-      message:
-        'Backend registration endpoint integration is pending the finalized API contract.',
+    try {
+      const session = await apiRequest<AuthSessionPayload>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        skipAuthRefresh: true,
+      })
+
+      setAuthToken(session.accessToken)
+      return {
+        connected: true,
+        authenticated: true,
+        user: session.user,
+        message: 'Account created successfully.',
+      }
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : 'Unable to reach registration server.'
+      return {
+        connected: true,
+        authenticated: false,
+        message,
+      }
+    }
+  },
+
+  async logout(): Promise<void> {
+    try {
+      if (isBackendConfigured()) {
+        await apiRequest<{ loggedOut: boolean }>('/auth/logout', {
+          method: 'POST',
+          skipAuthRefresh: true,
+        })
+      }
+    } finally {
+      clearAuthToken()
+    }
+  },
+
+  async restoreSession(): Promise<AuthUser | null> {
+    if (!isBackendConfigured()) return null
+
+    try {
+      const refreshed = await refreshAccessToken()
+      if (!refreshed) return null
+
+      const user = await apiRequest<AuthUser>('/auth/me', {
+        method: 'GET',
+      })
+      return user
+    } catch {
+      clearAuthToken()
+      return null
     }
   },
 }

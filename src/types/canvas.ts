@@ -39,6 +39,7 @@ export type CanvasObjectBase = {
   height: number
   zIndex: number
   locked?: boolean
+  version?: number
   style: CanvasObjectStyle
   createdAt: string
   updatedAt: string

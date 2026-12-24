@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   BrowserRouter,
   Navigate,
   Route,
   Routes,
+  useLocation,
   useNavigate,
   useParams,
 } from 'react-router-dom'
@@ -16,16 +17,47 @@ import PlaceholderPage from './pages/PlaceholderPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import { useWorkspaces } from './hooks/useWorkspaces'
 import { useTheme, type Theme } from './hooks/useTheme'
 import type { Workspace, WorkspaceInput } from './types/workspace'
+
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { isBackendEnabled, status } = useAuth()
+  const location = useLocation()
+
+  // Local-first mode remains directly accessible when VITE_API_BASE_URL is not configured
+  if (!isBackendEnabled) {
+    return <>{children}</>
+  }
+
+  if (status === 'loading') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--app-bg)] text-sm text-[var(--text-secondary)]">
+        Restoring session...
+      </div>
+    )
+  }
+
+  if (status === 'unauthenticated') {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: `${location.pathname}${location.search}` }}
+      />
+    )
+  }
+
+  return <>{children}</>
+}
 
 type WorkspaceRouteProps = {
   theme: Theme
   toggleTheme: () => void
   getWorkspace: (id: string) => Workspace | undefined
-  updateWorkspace: (id: string, input: WorkspaceInput) => void
-  toggleFavorite: (id: string) => void
+  updateWorkspace: (id: string, input: WorkspaceInput) => Promise<void> | void
+  toggleFavorite: (id: string) => Promise<void> | void
 }
 
 function WorkspaceRoute({
@@ -80,10 +112,10 @@ type StudioShellProps = {
   theme: Theme
   toggleTheme: () => void
   workspaces: Workspace[]
-  createWorkspace: (input: WorkspaceInput) => Workspace
-  updateWorkspace: (id: string, input: WorkspaceInput) => void
-  deleteWorkspace: (id: string) => void
-  toggleFavorite: (id: string) => void
+  createWorkspace: (input: WorkspaceInput) => Promise<Workspace> | Workspace
+  updateWorkspace: (id: string, input: WorkspaceInput) => Promise<void> | void
+  deleteWorkspace: (id: string) => Promise<void> | void
+  toggleFavorite: (id: string) => Promise<void> | void
 }
 
 function StudioShell({
@@ -174,6 +206,9 @@ function StudioShell({
 
 function AppRoutes() {
   const { theme, toggleTheme } = useTheme()
+  const { isBackendEnabled, status } = useAuth()
+  const useRemote = isBackendEnabled && status === 'authenticated'
+
   const {
     workspaces,
     createWorkspace,
@@ -181,7 +216,7 @@ function AppRoutes() {
     deleteWorkspace,
     toggleFavorite,
     getWorkspace,
-  } = useWorkspaces()
+  } = useWorkspaces({ useRemote })
 
   return (
     <Routes>
@@ -200,27 +235,31 @@ function AppRoutes() {
       <Route
         path="/dashboard"
         element={
-          <StudioShell
-            theme={theme}
-            toggleTheme={toggleTheme}
-            workspaces={workspaces}
-            createWorkspace={createWorkspace}
-            updateWorkspace={updateWorkspace}
-            deleteWorkspace={deleteWorkspace}
-            toggleFavorite={toggleFavorite}
-          />
+          <ProtectedRoute>
+            <StudioShell
+              theme={theme}
+              toggleTheme={toggleTheme}
+              workspaces={workspaces}
+              createWorkspace={createWorkspace}
+              updateWorkspace={updateWorkspace}
+              deleteWorkspace={deleteWorkspace}
+              toggleFavorite={toggleFavorite}
+            />
+          </ProtectedRoute>
         }
       />
       <Route
         path="/workspace/:id"
         element={
-          <WorkspaceRoute
-            theme={theme}
-            toggleTheme={toggleTheme}
-            getWorkspace={getWorkspace}
-            updateWorkspace={updateWorkspace}
-            toggleFavorite={toggleFavorite}
-          />
+          <ProtectedRoute>
+            <WorkspaceRoute
+              theme={theme}
+              toggleTheme={toggleTheme}
+              getWorkspace={getWorkspace}
+              updateWorkspace={updateWorkspace}
+              toggleFavorite={toggleFavorite}
+            />
+          </ProtectedRoute>
         }
       />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
@@ -231,7 +270,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   )
 }

@@ -1,3 +1,19 @@
+export type WorkspaceRole = 'owner' | 'editor' | 'viewer'
+
+export type WorkspaceMember = {
+  id: string
+  userId: string
+  name: string
+  email: string
+  role: WorkspaceRole
+  joinedAt: string
+}
+
+export type WorkspaceMemberInviteInput = {
+  email: string
+  role: Exclude<WorkspaceRole, 'owner'>
+}
+
 export type Workspace = {
   id: string
   name: string
@@ -7,12 +23,30 @@ export type Workspace = {
   members: number
   starred: boolean
   createdAt: string
+  updatedAt?: string
+  role?: WorkspaceRole
 }
 
 export type WorkspaceInput = {
   name: string
   description: string
   color: string
+}
+
+export function canEditWorkspaceDetails(role?: WorkspaceRole): boolean {
+  return !role || role === 'owner'
+}
+
+export function canManageMembers(role?: WorkspaceRole): boolean {
+  return !role || role === 'owner'
+}
+
+export function canDeleteWorkspace(role?: WorkspaceRole): boolean {
+  return !role || role === 'owner'
+}
+
+export function canEditCanvasContent(role?: WorkspaceRole): boolean {
+  return !role || role === 'owner' || role === 'editor'
 }
 
 export const WORKSPACE_COLORS = [
@@ -53,6 +87,7 @@ export const INITIAL_WORKSPACES: Workspace[] = [
     members: 4,
     starred: true,
     createdAt: new Date().toISOString(),
+    role: 'owner',
   },
   {
     id: '2',
@@ -63,6 +98,7 @@ export const INITIAL_WORKSPACES: Workspace[] = [
     members: 3,
     starred: true,
     createdAt: new Date().toISOString(),
+    role: 'owner',
   },
   {
     id: '3',
@@ -73,5 +109,6 @@ export const INITIAL_WORKSPACES: Workspace[] = [
     members: 5,
     starred: false,
     createdAt: new Date().toISOString(),
+    role: 'owner',
   },
 ]

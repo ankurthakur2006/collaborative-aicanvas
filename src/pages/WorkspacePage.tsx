@@ -5,6 +5,7 @@ import type { Workspace, WorkspaceInput } from '../types/workspace'
 import type { Canvas } from '../types/canvas'
 import type { Theme } from '../hooks/useTheme'
 import { useCanvases } from '../hooks/useCanvases'
+import { useAuth } from '../context/AuthContext'
 import WorkspaceFormModal from '../components/workspace/WorkspaceFormModal'
 import CanvasEditorView from '../components/canvas/CanvasEditorView'
 import CanvasNameModal from '../components/canvas/CanvasNameModal'
@@ -31,13 +32,16 @@ export default function WorkspacePage({
   >(null)
   const [canvasToDelete, setCanvasToDelete] = useState<Canvas | null>(null)
 
+  const { status: authStatus, isBackendEnabled } = useAuth()
+  const useRemote = isBackendEnabled && authStatus === 'authenticated'
+
   const {
     canvases,
     createCanvas,
     renameCanvas,
     touchCanvas,
     deleteCanvas,
-  } = useCanvases(workspace.id)
+  } = useCanvases(workspace.id, { useRemote })
 
   const requestedCanvasId = searchParams.get('canvas')
   const activeCanvas =
@@ -94,12 +98,12 @@ export default function WorkspacePage({
             canvasModal.mode === 'rename' ? canvasModal.canvas.name : ''
           }
           onClose={() => setCanvasModal(null)}
-          onSubmit={(name) => {
+          onSubmit={async (name) => {
             if (canvasModal.mode === 'create') {
-              const created = createCanvas(name)
+              const created = await createCanvas(name)
               handleSelectCanvas(created.id)
             } else {
-              renameCanvas(canvasModal.canvas.id, name)
+              await renameCanvas(canvasModal.canvas.id, name)
             }
             setCanvasModal(null)
           }}
@@ -158,9 +162,9 @@ export default function WorkspacePage({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const deletedId = canvasToDelete.id
-                  deleteCanvas(deletedId)
+                  await deleteCanvas(deletedId)
                   setCanvasToDelete(null)
                   const remaining = canvases.filter((c) => c.id !== deletedId)
                   if (remaining[0]) {

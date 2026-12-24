@@ -1,4 +1,11 @@
+import { ApiError, apiRequest, isBackendConfigured } from './apiClient'
 import type { Canvas, CanvasObject } from '../types/canvas'
+import {
+  fromBackendCanvasObject,
+  toBackendCanvasObject,
+  toBackendPatchPayload,
+  type BackendCanvasObject,
+} from '../utils/canvasAdapter'
 
 const CANVASES_KEY_PREFIX = 'aicanvas-canvases:'
 const OBJECTS_KEY_PREFIX = 'aicanvas-canvas-objects:'
@@ -128,5 +135,132 @@ export const localCanvasRepository: CanvasRepository = {
     } catch (error) {
       console.error('Could not delete canvas objects:', error)
     }
+  },
+}
+
+export type ObjectUpdateResult =
+  | { conflict: false; object: CanvasObject }
+  | { conflict: true; latestObject: CanvasObject; message: string }
+
+export const canvasApiService = {
+  isEnabled(): boolean {
+    return isBackendConfigured()
+  },
+
+  async listCanvases(workspaceId: string): Promise<Canvas[]> {
+    return apiRequest<Canvas[]>(`/workspaces/${workspaceId}/canvases`, {
+      method: 'GET',
+    })
+  },
+
+  async createCanvas(workspaceId: string, name: string): Promise<Canvas> {
+    return apiRequest<Canvas>(`/workspaces/${workspaceId}/canvases`, {
+      method: 'POST',
+      body: JSON.stringify({ name: name.trim() || 'Untitled Canvas' }),
+    })
+  },
+
+  async getCanvasWithObjects(
+    canvasId: string,
+  ): Promise<{ canvas: Canvas; objects: CanvasObject[] }> {
+    const res = await apiRequest<{
+      canvas?: Canvas
+      id?: string
+      workspaceId?: string
+      name?: string
+      createdAt?: string
+      updatedAt?: string
+      objects: BackendCanvasObject[]
+    }>(`/canvases/${canvasId}`, {
+      method: 'GET',
+    })
+
+    const canvas: Canvas = res.canvas ?? {
+      id: res.id ?? canvasId,
+      workspaceId: res.workspaceId ?? '',
+      name: res.name ?? 'Canvas',
+      createdAt: res.createdAt ?? new Date().toISOString(),
+      updatedAt: res.updatedAt ?? new Date().toISOString(),
+    }
+
+    return {
+      canvas,
+      objects: (res.objects ?? []).map(fromBackendCanvasObject),
+    }
+  },
+
+  async renameCanvas(canvasId: string, name: string): Promise<Canvas> {
+    return apiRequest<Canvas>(`/canvases/${canvasId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name: name.trim() }),
+    })
+  },
+
+  async deleteCanvas(canvasId: string): Promise<void> {
+    await apiRequest<unknown>(`/canvases/${canvasId}`, {
+      method: 'DELETE',
+    })
+  },
+
+  async listObjects(canvasId: string): Promise<CanvasObject[]> {
+    const dtos = await apiRequest<BackendCanvasObject[]>(
+      `/canvases/${canvasId}/objects`,
+      { method: 'GET' },
+    )
+    return dtos.map(fromBackendCanvasObject)
+  },
+
+  async createObject(
+    canvasId: string,
+    obj: CanvasObject,
+  ): Promise<CanvasObject> {
+    const dto = await apiRequest<BackendCanvasObject>(
+      `/canvases/${canvasId}/objects`,
+      {
+        method: 'POST',
+        body: JSON.stringify(toBackendCanvasObject(obj)),
+      },
+    )
+    return fromBackendCanvasObject(dto)
+  },
+
+  async updateObject(
+    canvasId: string,
+    current: CanvasObject,
+    patch: Partial<CanvasObject>,
+  ): Promise<ObjectUpdateResult> {
+    try {
+      const dto = await apiRequest<BackendCanvasObject>(
+        `/canvases/${canvasId}/objects/${current.id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(toBackendPatchPayload(current, patch)),
+        },
+      )
+      return {
+        conflict: false,
+        object: fromBackendCanvasObject(dto),
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        const details = error.details as
+          | { latestObject?: BackendCanvasObject }
+          | undefined
+        if (details?.latestObject) {
+          return {
+            conflict: true,
+            latestObject: fromBackendCanvasObject(details.latestObject),
+            message: error.message,
+          }
+        }
+      }
+      throw error
+    }
+  },
+
+  async deleteObject(canvasId: string, objectId: string): Promise<void> {
+    await apiRequest<unknown>(`/canvases/${canvasId}/objects/${objectId}`, {
+      method: 'DELETE',
+    })
   },
 }

@@ -22,7 +22,15 @@ export type RegisterPayload = {
   password: string
 }
 
+export type AuthSessionPayload = {
+  user: AuthUser
+  accessToken: string
+  expiresIn: number
+}
+
 export type AuthActionResult = {
   connected: boolean
+  authenticated: boolean
+  user?: AuthUser
   message: string
 }

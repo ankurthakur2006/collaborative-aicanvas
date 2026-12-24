@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { CanvasObject } from '../types/canvas'
-import { localCanvasRepository } from '../services/canvasService'
+import {
+  canvasApiService,
+  localCanvasRepository,
+} from '../services/canvasService'
 import { resolveConnectorEndpoints } from '../utils/canvasGeometry'
 
 const MAX_HISTORY = 50
@@ -11,19 +14,74 @@ type HistoryState = {
   future: CanvasObject[][]
 }
 
+type Options = {
+  useRemote?: boolean
+  onConflict?: (message: string) => void
+  onMutate?: () => void
+}
+
 export function useCanvasObjects(
   canvasId: string,
-  onMutate?: () => void,
+  options: Options = {},
 ) {
+  const { useRemote = false, onConflict, onMutate } = options
+
   const [state, setState] = useState<HistoryState>(() => ({
-    objects: localCanvasRepository.loadObjects(canvasId),
+    objects: useRemote ? [] : localCanvasRepository.loadObjects(canvasId),
     past: [],
     future: [],
   }))
 
   useEffect(() => {
-    localCanvasRepository.saveObjects(canvasId, state.objects)
-  }, [canvasId, state.objects])
+    if (!useRemote) {
+      localCanvasRepository.saveObjects(canvasId, state.objects)
+    }
+  }, [useRemote, canvasId, state.objects])
+
+  useEffect(() => {
+    if (!useRemote) return
+    let active = true
+
+    void canvasApiService
+      .listObjects(canvasId)
+      .then((remoteObjects) => {
+        if (!active) return
+        setState({ objects: remoteObjects, past: [], future: [] })
+      })
+      .catch((error) => {
+        console.error('Could not load remote canvas objects:', error)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [useRemote, canvasId])
+
+  const replaceAllObjects = useCallback((nextObjects: CanvasObject[]) => {
+    setState((prev) => ({
+      ...prev,
+      objects: nextObjects,
+    }))
+  }, [])
+
+  const applyRemoteObjectUpsert = useCallback((remoteObj: CanvasObject) => {
+    setState((prev) => {
+      const exists = prev.objects.some((o) => o.id === remoteObj.id)
+      return {
+        ...prev,
+        objects: exists
+          ? prev.objects.map((o) => (o.id === remoteObj.id ? remoteObj : o))
+          : [...prev.objects, remoteObj],
+      }
+    })
+  }, [])
+
+  const applyRemoteObjectDelete = useCallback((objectId: string) => {
+    setState((prev) => ({
+      ...prev,
+      objects: prev.objects.filter((o) => o.id !== objectId),
+    }))
+  }, [])
 
   const commitObjects = useCallback(
     (updater: (current: CanvasObject[]) => CanvasObject[]) => {
@@ -65,13 +123,32 @@ export function useCanvasObjects(
 
   const addObject = useCallback(
     (obj: CanvasObject) => {
-      commitObjects((current) => [...current, obj])
+      const localObj = { ...obj, version: obj.version ?? 1 }
+      commitObjects((current) => [...current, localObj])
+
+      if (useRemote && canvasApiService.isEnabled()) {
+        void canvasApiService
+          .createObject(canvasId, localObj)
+          .then((saved) => {
+            setState((prev) => ({
+              ...prev,
+              objects: prev.objects.map((item) =>
+                item.id === localObj.id ? saved : item,
+              ),
+            }))
+          })
+          .catch((error) => {
+            console.error('Failed to persist object creation:', error)
+          })
+      }
     },
-    [commitObjects],
+    [canvasId, commitObjects, useRemote],
   )
 
   const updateObject = useCallback(
     (id: string, patch: Partial<CanvasObject>, commit = true) => {
+      const currentTarget = state.objects.find((o) => o.id === id)
+
       const updater = (current: CanvasObject[]) =>
         current.map((obj) =>
           obj.id === id
@@ -85,11 +162,35 @@ export function useCanvasObjects(
 
       if (commit) {
         commitObjects(updater)
+
+        if (useRemote && canvasApiService.isEnabled() && currentTarget) {
+          void canvasApiService
+            .updateObject(canvasId, currentTarget, patch)
+            .then((result) => {
+              if (result.conflict) {
+                applyRemoteObjectUpsert(result.latestObject)
+                onConflict?.(result.message)
+              } else {
+                applyRemoteObjectUpsert(result.object)
+              }
+            })
+            .catch((error) => {
+              console.error('Failed to persist object update:', error)
+            })
+        }
       } else {
         previewObjects(updater)
       }
     },
-    [commitObjects, previewObjects],
+    [
+      applyRemoteObjectUpsert,
+      canvasId,
+      commitObjects,
+      onConflict,
+      previewObjects,
+      state.objects,
+      useRemote,
+    ],
   )
 
   const deleteObjects = useCallback(
@@ -121,8 +222,16 @@ export function useCanvasObjects(
             }
           })
       })
+
+      if (useRemote && canvasApiService.isEnabled()) {
+        for (const id of ids) {
+          void canvasApiService.deleteObject(canvasId, id).catch((error) => {
+            console.error('Failed to delete remote object:', error)
+          })
+        }
+      }
     },
-    [commitObjects],
+    [canvasId, commitObjects, useRemote],
   )
 
   const undo = useCallback(() => {
@@ -161,6 +270,9 @@ export function useCanvasObjects(
     commitObjects,
     previewObjects,
     pushHistorySnapshot,
+    replaceAllObjects,
+    applyRemoteObjectUpsert,
+    applyRemoteObjectDelete,
     undo,
     redo,
   }
