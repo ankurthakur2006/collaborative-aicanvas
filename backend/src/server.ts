@@ -7,17 +7,27 @@ import authRoutes from "./routes/auth.routes";
 import workspaceRoutes from "./routes/workspace.routes";
 import canvasRoutes from "./routes/canvas.routes";
 import { initSocketServer } from "./socket";
+import { corsOptions } from "./utils/cors";
+import { apiRateLimiter } from "./middleware/rateLimit.middleware";
+import {
+  notFoundHandler,
+  globalErrorHandler,
+} from "./middleware/error.middleware";
 
 const app = express();
 
-app.use(
-  cors({
-    origin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
-    credentials: true,
-  })
-);
-app.use(express.json());
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  next();
+});
+app.use(cors(corsOptions));
+app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
+app.use("/api", apiRateLimiter);
 
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -47,6 +57,9 @@ app.get("/db-test", async (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/canvases", canvasRoutes);
+
+app.use(notFoundHandler);
+app.use(globalErrorHandler);
 
 const httpServer = http.createServer(app);
 const io = initSocketServer(httpServer);

@@ -1,6 +1,7 @@
 import { Server as HttpServer } from "http";
 import { Server, Socket } from "socket.io";
 import { verifyAccessToken } from "../utils/jwt";
+import { corsOptions } from "../utils/cors";
 import { prisma } from "../lib/prisma";
 import {
   CanvasError,
@@ -57,10 +58,7 @@ const sendErrorAck = (ack: AckFn | undefined, error: unknown) => {
 
 export const initSocketServer = (httpServer: HttpServer) => {
   const io = new Server(httpServer, {
-    cors: {
-      origin: process.env.CLIENT_ORIGIN || "http://localhost:3000",
-      credentials: true,
-    },
+    cors: corsOptions,
   });
 
   // canvasId -> (userId -> PresenceEntry)

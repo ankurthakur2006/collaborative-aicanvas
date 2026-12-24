@@ -237,4 +237,29 @@ describe("AICanvas Backend API Integration Tests", () => {
       expect(delCanvas.status).toBe(200);
     });
   });
+
+  describe("Security Headers, Validation & Error Handling", () => {
+    it("sets security headers and hides X-Powered-By", async () => {
+      const res = await request(app).get("/");
+      expect(res.status).toBe(200);
+      expect(res.headers["x-content-type-options"]).toBe("nosniff");
+      expect(res.headers["x-frame-options"]).toBe("DENY");
+      expect(res.headers["x-powered-by"]).toBeUndefined();
+    });
+
+    it("returns 400 INVALID_JSON for malformed JSON bodies", async () => {
+      const res = await request(app)
+        .post("/api/auth/login")
+        .set("Content-Type", "application/json")
+        .send("{bad json");
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("INVALID_JSON");
+    });
+
+    it("returns 404 NOT_FOUND for unknown routes", async () => {
+      const res = await request(app).get("/api/nonexistent-endpoint");
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe("NOT_FOUND");
+    });
+  });
 });

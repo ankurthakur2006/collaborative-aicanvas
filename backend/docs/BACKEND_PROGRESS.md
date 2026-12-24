@@ -1,7 +1,7 @@
 # AICanvas Backend Progress
 
 **Branch**: `ankur/backend-setup`
-**Estimated Completion**: ~75% (Phases 1–4 REST + Socket.IO Real-Time Collaboration complete & tested)
+**Estimated Completion**: ~85% (Phases 1–5 complete & tested; Frontend integration & Deployment prep remaining)
 
 ---
 
@@ -37,11 +37,11 @@
 - [x] Live presence (`user:joined`, `user:left`) & cursors (`cursor:move`)
 - [x] Conflict resolution & version validation (`VERSION_CONFLICT` with `latestObject`)
 
-### Phase 5: Security & Authorization
-- [ ] Input validation & global error handling
-- [ ] Rate limiting on auth endpoints
-- [ ] CORS & cookie hardening
-- [ ] RBAC & Socket.IO authorization audit
+### Phase 5: Security & Authorization (COMPLETE)
+- [x] Input validation & global error handling (`notFoundHandler`, `globalErrorHandler`, `INVALID_JSON`)
+- [x] Rate limiting on auth endpoints (`authRateLimiter`, `apiRateLimiter`)
+- [x] CORS & cookie hardening (`cors.ts` multi-origin support, `trust proxy`, `1mb` JSON limit, security headers)
+- [x] RBAC & Socket.IO authorization audit
 
 ### Phase 6: Frontend Integration
 - [ ] Cross-check against `ayush/frontend-setup` & `docs/API_CONTRACT.md`
@@ -82,6 +82,16 @@
 - **Checks**: `npx tsc --noEmit` passed (0 errors); `npm test` passed (14/14 tests across `api.test.ts` and `socket.test.ts`).
 - **Next**: Phase 5 — Security & Authorization hardening (rate limiting, global error handler, input validation).
 
+### Phase 5: Security & Authorization (2026-12-24)
+- **Completed**:
+  - Created `backend/src/middleware/error.middleware.ts` (`notFoundHandler`, `globalErrorHandler` with `INVALID_JSON` handling).
+  - Created `backend/src/middleware/rateLimit.middleware.ts` (`authRateLimiter` on `/register`, `/login`, `/refresh`; `apiRateLimiter` on `/api`).
+  - Created `backend/src/utils/cors.ts` supporting comma-separated `CLIENT_ORIGIN` values for both Express and Socket.IO.
+  - Hardened `backend/src/server.ts` (`trust proxy`, disabled `x-powered-by`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `1mb` JSON body limit).
+  - Added 3 security/error-handling tests in `backend/tests/api.test.ts`.
+- **Checks**: `npx tsc --noEmit` passed (0 errors); `npm test` passed (17/17 tests).
+- **Next**: Phase 6 — Frontend Integration & Phase 8 — Deployment preparation.
+
 ### Phase 2: Workspace APIs (2026-12-20)
 - **Completed**:
   - Created `backend/src/services/workspace.service.ts`, `backend/src/controllers/workspace.controller.ts`, and `backend/src/routes/workspace.routes.ts`.
@@ -107,3 +117,13 @@
   - Added `backend/tests/socket.test.ts` (4 Socket.IO integration tests).
 - **Checks**: `npx tsc --noEmit` passed (0 errors); `npm test` passed (14/14 tests across `api.test.ts` and `socket.test.ts`).
 - **Next**: Phase 5 — Security & Authorization hardening (rate limiting, global error handler, input validation).
+
+### Phase 5: Security & Authorization (2026-12-24)
+- **Completed**:
+  - Created `backend/src/middleware/error.middleware.ts` (`notFoundHandler`, `globalErrorHandler` with `INVALID_JSON` handling).
+  - Created `backend/src/middleware/rateLimit.middleware.ts` (`authRateLimiter` on `/register`, `/login`, `/refresh`; `apiRateLimiter` on `/api`).
+  - Created `backend/src/utils/cors.ts` supporting comma-separated `CLIENT_ORIGIN` values for both Express and Socket.IO.
+  - Hardened `backend/src/server.ts` (`trust proxy`, disabled `x-powered-by`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `1mb` JSON body limit).
+  - Added 3 security/error-handling tests in `backend/tests/api.test.ts`.
+- **Checks**: `npx tsc --noEmit` passed (0 errors); `npm test` passed (17/17 tests).
+- **Next**: Phase 6 — Frontend Integration & Phase 8 — Deployment preparation.
